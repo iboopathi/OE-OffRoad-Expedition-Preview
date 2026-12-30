@@ -28,19 +28,19 @@ export const ENV_PRESETS = {
   monsoon: {
     label: 'MONSOON STORM',
     hdri: 'quarry_01_1k.hdr',
-    sunElev: 24,
-    sunAzim: 58,
-    sunColor: 0xc6d8e4,
-    sunIntensity: 1.55,
-    hemiSky: 0x657b8a,
-    hemiGround: 0x1e221c,
-    hemiIntensity: 0.66,
+    sunElev: 26,
+    sunAzim: 56,
+    sunColor: 0xd0e2ee,
+    sunIntensity: 1.85,
+    hemiSky: 0x7b95a6,
+    hemiGround: 0x262c24,
+    hemiIntensity: 0.88,
     fogColor: 0x52656f,
-    fogDensity: 0.0056,
-    exposure: 0.92,
-    bgIntensity: 0.58,
-    envIntensity: 0.65,
-    cloudDarkness: 0.70,
+    fogDensity: 0.0052,
+    exposure: 0.96,
+    bgIntensity: 0.62,
+    envIntensity: 0.94,
+    cloudDarkness: 0.66,
   },
   golden: {
     label: 'GOLDEN HOUR',
@@ -51,12 +51,12 @@ export const ENV_PRESETS = {
     sunIntensity: 2.85,
     hemiSky: 0xa48c76,
     hemiGround: 0x2e2418,
-    hemiIntensity: 0.56,
+    hemiIntensity: 0.62,
     fogColor: 0x9a7d64,
     fogDensity: 0.0025,
     exposure: 0.97,
     bgIntensity: 0.88,
-    envIntensity: 0.82,
+    envIntensity: 0.88,
     cloudDarkness: 0.24,
   },
   night: {
@@ -65,15 +65,15 @@ export const ENV_PRESETS = {
     sunElev: 28,
     sunAzim: 215,
     sunColor: 0x7098cc,
-    sunIntensity: 0.34,
-    hemiSky: 0x18283e,
-    hemiGround: 0x090c10,
-    hemiIntensity: 0.28,
+    sunIntensity: 0.36,
+    hemiSky: 0x1c3048,
+    hemiGround: 0x0b0f14,
+    hemiIntensity: 0.34,
     fogColor: 0x0a121b,
-    fogDensity: 0.0066,
+    fogDensity: 0.0064,
     exposure: 0.96,
     bgIntensity: 0.78,
-    envIntensity: 0.44,
+    envIntensity: 0.48,
     cloudDarkness: 0.84,
   },
   workshop: {
@@ -82,15 +82,15 @@ export const ENV_PRESETS = {
     sunElev: 48,
     sunAzim: 42,
     sunColor: 0xfff5e8,
-    sunIntensity: 1.05,
-    hemiSky: 0xdcd6cc,
-    hemiGround: 0x292724,
-    hemiIntensity: 0.62,
+    sunIntensity: 1.15,
+    hemiSky: 0xe2dcd2,
+    hemiGround: 0x2d2b28,
+    hemiIntensity: 0.70,
     fogColor: 0x16181a,
     fogDensity: 0.0003,
-    exposure: 0.96,
+    exposure: 0.98,
     bgIntensity: 0.16,
-    envIntensity: 0.38,
+    envIntensity: 0.48,
     cloudDarkness: 0.0,
   },
 };
@@ -104,13 +104,13 @@ export class HighlandsLighting {
     this.rgbeLoader = new RGBELoader();
     this.hdriCache = new Map();
 
-    // Physical Directional Sun / Moon with crisp soft PCF shadows across wider trail & tall cedars!
+    // Tight, crisp, high-FPS directional shadows tightly framed around the vehicle!
     this.sunLight = new THREE.DirectionalLight(0xfff0d8, 2.35);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 175;
-    const d = 42;
+    this.sunLight.shadow.camera.far = 140;
+    const d = 30;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -123,10 +123,10 @@ export class HighlandsLighting {
     scene.add(this.sunLight);
 
     // Hemisphere indirect sky/ground bounce
-    this.hemiLight = new THREE.HemisphereLight(0x96bcd4, 0x353226, 0.64);
+    this.hemiLight = new THREE.HemisphereLight(0x96bcd4, 0x353226, 0.68);
     scene.add(this.hemiLight);
 
-    // Sky kept hidden in favor of true photographic Poly Haven CC0 HDRI skies (zero nuclear HDR blowout!)
+    // Sky kept hidden in favor of true photographic Poly Haven CC0 HDRI skies
     this.sky = new Sky();
     this.sky.scale.setScalar(1200);
     this.sky.visible = false;
@@ -135,7 +135,7 @@ export class HighlandsLighting {
     // Volumetric Procedural Cloud Dome spanning 960m beyond the extended mountain ranges!
     this._buildCloudDome();
 
-    // 3D World-Space Falling Rain Particles (stays OUTSIDE vehicle cabin!)
+    // 3D World-Space Subtle Rain Streaks + Ground Puddle Splash Ripples (stays OUTSIDE cabin!)
     this._build3DRain();
 
     this.currentPresetKey = 'day';
@@ -217,27 +217,52 @@ export class HighlandsLighting {
   }
 
   _build3DRain() {
-    const count = 800;
+    const count = 620;
     const positions = new Float32Array(count * 6);
     this.rainSeeds = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
-      this.rainSeeds[i * 4 + 0] = (Math.random() - 0.5) * 34;
-      this.rainSeeds[i * 4 + 1] = Math.random() * 18;
-      this.rainSeeds[i * 4 + 2] = (Math.random() - 0.5) * 34;
-      this.rainSeeds[i * 4 + 3] = 14 + Math.random() * 8;
+      this.rainSeeds[i * 4 + 0] = (Math.random() - 0.5) * 32;
+      this.rainSeeds[i * 4 + 1] = Math.random() * 16;
+      this.rainSeeds[i * 4 + 2] = (Math.random() - 0.5) * 32;
+      this.rainSeeds[i * 4 + 3] = 17 + Math.random() * 8;
     }
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.LineBasicMaterial({
-      color: 0xc8dce8,
+      color: 0xd4e6f2,
       transparent: true,
-      opacity: 0.30,
+      opacity: 0.19,
       depthWrite: false,
     });
     this.rainLines = new THREE.LineSegments(geom, mat);
     this.rainLines.frustumCulled = false;
     this.rainLines.visible = false;
     this.scene.add(this.rainLines);
+
+    // Lightweight Ground Raindrop Splash Ripples around the vehicle during Monsoon!
+    const ringGeo = new THREE.RingGeometry(0.08, 0.15, 14);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xd8eaf6,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    this.splashCount = 32;
+    this.splashMesh = new THREE.InstancedMesh(ringGeo, ringMat, this.splashCount);
+    this.splashMesh.frustumCulled = false;
+    this.splashMesh.visible = false;
+    this.splashSeeds = [];
+    for (let i = 0; i < this.splashCount; i++) {
+      this.splashSeeds.push({
+        ox: (Math.random() - 0.5) * 18,
+        oz: (Math.random() - 0.5) * 18,
+        phase: Math.random(),
+        speed: 1.6 + Math.random() * 1.1,
+      });
+    }
+    this._splashDummy = new THREE.Object3D();
+    this.scene.add(this.splashMesh);
   }
 
   async _getEnvTexture(filename) {
@@ -354,12 +379,34 @@ export class HighlandsLighting {
           arr[idx + 0] = wx;
           arr[idx + 1] = wy;
           arr[idx + 2] = wz;
-          arr[idx + 3] = wx - 0.14;
-          arr[idx + 4] = wy - 0.58;
-          arr[idx + 5] = wz - 0.08;
+          arr[idx + 3] = wx - 0.08;
+          arr[idx + 4] = wy - 0.34;
+          arr[idx + 5] = wz - 0.05;
         }
       }
       posAttr.needsUpdate = true;
+    }
+
+    if (this.splashMesh) {
+      this.splashMesh.visible = this.rainLines.visible;
+      if (this.splashMesh.visible && dt > 0) {
+        const d = this._splashDummy;
+        for (let i = 0; i < this.splashCount; i++) {
+          const s = this.splashSeeds[i];
+          s.phase += dt * s.speed;
+          if (s.phase >= 1.0) {
+            s.phase -= 1.0;
+            s.ox = (Math.random() - 0.5) * 16;
+            s.oz = (Math.random() - 0.5) * 16;
+          }
+          const sc = 0.25 + s.phase * 1.45;
+          d.position.set(anchorPos.x + s.ox, anchorPos.y - 0.04, anchorPos.z + s.oz);
+          d.scale.set(sc, 1, sc);
+          d.updateMatrix();
+          this.splashMesh.setMatrixAt(i, d.matrix);
+        }
+        this.splashMesh.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 }

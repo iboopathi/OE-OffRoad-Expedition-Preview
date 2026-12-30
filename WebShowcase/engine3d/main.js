@@ -11,14 +11,14 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
-import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261230e';
-import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261230e';
+import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261230f';
+import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261230f';
 import {
   OffroadVehicle3D, VEHICLE_CATALOG, PAINT_FINISHES, FINISH_TYPES,
-  ACCENT_COLORS, ENGINE_TUNES, SUSPENSION_TUNES, RIM_FINISHES,
-} from './vehicle3d.js?v=20261230e';
-import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261230e';
-import { IntroCinematicDirector } from './intro_cinematic.js?v=20261230e';
+  ACCENT_COLORS, ENGINE_TUNES, SUSPENSION_TUNES, RIM_FINISHES, INDIAN_RTO_PRESETS,
+} from './vehicle3d.js?v=20261230f';
+import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261230f';
+import { IntroCinematicDirector } from './intro_cinematic.js?v=20261230f';
 
 const SAVE_KEY = 'oe_expedition_3d_v1';
 
@@ -145,12 +145,12 @@ const CAMERA_MODES = ['tpp', 'tppFar', 'fpp', 'bonnet', 'bumper', 'wheel', 'dron
 const CAMERA_LABELS = {
   tpp: 'CHASE',
   tppFar: 'WIDE',
-  fpp: 'COCKPIT',
+  fpp: 'DRIVER SEAT',
   bonnet: 'BONNET',
   bumper: 'BUMPER',
-  wheel: 'WHEEL',
+  wheel: 'TYRE CAM',
   drone: 'DRONE',
-  orbit: '360°',
+  orbit: '360° FREE',
 };
 
 // Lightweight procedural Web Audio engine driven by actual simulation RPM, surface, impacts & rain
@@ -265,22 +265,26 @@ class ExpeditionAudio {
     const t = this.ctx.currentTime;
     const flt = this.ctx.createBiquadFilter();
     flt.type = 'bandpass';
-    flt.frequency.value = 620;
-    flt.Q.value = 1.4;
+    flt.frequency.value = 740;
+    flt.Q.value = 1.65;
     const g = this.ctx.createGain();
+    // Authentic Indian 4x4 Ghat dual-tone double-tap blast ("PAA-PAAA!")
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.26, t + 0.03);
-    g.gain.setValueAtTime(0.24, t + 0.30);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    g.gain.linearRampToValueAtTime(0.28, t + 0.02);
+    g.gain.setValueAtTime(0.26, t + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.004, t + 0.18);
+    g.gain.linearRampToValueAtTime(0.29, t + 0.22);
+    g.gain.setValueAtTime(0.27, t + 0.42);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.50);
     flt.connect(g);
     g.connect(this.master);
-    for (const hz of [392, 494]) {
+    for (const hz of [415, 523]) {
       const o = this.ctx.createOscillator();
       o.type = 'sawtooth';
       o.frequency.value = hz;
       o.connect(flt);
       o.start(t);
-      o.stop(t + 0.44);
+      o.stop(t + 0.52);
     }
   }
   playDiscoveryChime() {
@@ -339,6 +343,7 @@ class OffroadApp {
     this._lastImpactMs = 0;
     this._vehicleSwitching = false;
     this._minimapCounter = 0;
+    this._compassCounter = 0;
     this._hornCount = 0;
 
     this.clock = new THREE.Clock();
@@ -353,6 +358,7 @@ class OffroadApp {
   _defaultEquipped() {
     return {
       vehicleId: 'scout',
+      numberPlate: 'KA 01 EX 4040',
       paint: 'sand',
       customPaintHex: null,
       paintFinish: 'gloss',
@@ -435,7 +441,7 @@ class OffroadApp {
 
     // Genuine WebGL 2.0 Renderer with ACES Filmic Tone Mapping & Soft PCF Shadows
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -447,10 +453,13 @@ class OffroadApp {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.12, 1600);
 
-    // Restrained Cinematic Post-Processing (strict bloom threshold=2.25 so studio clearcoat NEVER glares!)
+    // Restrained Half-Resolution Bloom + Filmic Grade (cuts pixel shader cost ~75% while keeping sharp highlights!)
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.scene, this.camera);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.07, 0.32, 2.25);
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth / 2)), Math.max(1, Math.floor(window.innerHeight / 2))),
+      0.06, 0.30, 2.25
+    );
     this.outputPass = new OutputPass();
     this.gradePass = new ShaderPass(FilmicGradeShader);
     this.composer.addPass(this.renderPass);
@@ -535,11 +544,14 @@ class OffroadApp {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
+    if (this.bloomPass) {
+      this.bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+    }
   }
 
   applyQualityTier(tier) {
     this.qualityTier = tier;
-    const pr = tier === 'HIGH' ? Math.min(window.devicePixelRatio || 1, 2) : (tier === 'MED' ? 1.25 : 0.85);
+    const pr = tier === 'HIGH' ? Math.min(window.devicePixelRatio || 1, 1.35) : (tier === 'MED' ? Math.min(window.devicePixelRatio || 1, 1.0) : 0.80);
     this.renderer.setPixelRatio(pr);
     this.renderer.shadowMap.enabled = true;
     this.bloomPass.enabled = (tier === 'HIGH');
@@ -555,6 +567,7 @@ class OffroadApp {
       await this.lighting.applyPreset(key);
       if (this.world) this.world.syncLighting(this.lighting.sunDir, this.lighting.sunLight.color, key === 'night');
     }
+    this.vehicle.headlightMode = (key === 'night') ? 2 : 0;
     this.vehicle.headlightsOn = (key === 'night');
     this.vehicle.wipersOn = (key === 'monsoon');
     document.querySelectorAll('[data-wx]').forEach((b) => b.classList.toggle('active', b.dataset.wx === key));
@@ -757,6 +770,28 @@ class OffroadApp {
     }
   }
 
+  setLobbyTab(tabName) {
+    const valid = ['mission', 'rig', 'driver', 'settings'].includes(tabName) ? tabName : 'mission';
+    this.activeLobbyTab = valid;
+    document.querySelectorAll('[data-lobby-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lobbyTab === valid);
+    });
+    for (const id of ['mission', 'rig', 'driver', 'settings']) {
+      const pane = document.getElementById(`lobby-pane-${id}`);
+      if (pane) pane.classList.toggle('hidden', id !== valid);
+    }
+  }
+
+  cycleHeadlights() {
+    this.vehicle.headlightMode = ((this.vehicle.headlightMode || 0) + 1) % 3;
+    this.vehicle.headlightsOn = this.vehicle.headlightMode > 0;
+    this._syncDrivingToggleUI();
+    const msg = this.vehicle.headlightMode === 2
+      ? 'HEADLIGHT: HIGH BEAM + LED'
+      : (this.vehicle.headlightMode === 1 ? 'HEADLIGHT: LOW BEAM' : 'HEADLIGHT: OFF');
+    this.showToast(msg);
+  }
+
   setPovDrawerOpen(open) {
     this.povDrawerOpen = !!open;
     const d = document.getElementById('pov-drawer');
@@ -766,7 +801,7 @@ class OffroadApp {
     if (mm) mm.classList.toggle('hidden', this.povDrawerOpen);
     if (b) {
       b.classList.toggle('active', this.povDrawerOpen);
-      b.textContent = this.povDrawerOpen ? 'POV ▴' : 'POV ▾';
+      b.textContent = this.povDrawerOpen ? '▴' : '▾';
     }
   }
 
@@ -819,11 +854,11 @@ class OffroadApp {
     const cx = trailCenterX(0);
     this.vehicle.placeAt(cx - 0.5, 0.2, 0.35);
 
-    // Cinematic 3/4 lobby framing showing BOTH rigged character beside vehicle, tent & forested valley!
+    // Heroic BGMI 3/4 lobby framing showing 4x4 rig, Indian Expedition Explorer, glowing campfire & rainfly tent!
     this.camera.fov = 44;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(cx + 4.3, 4.15, 6.2);
-    this.orbit.target.set(cx + 0.55, 3.25, 0.55);
+    this.camera.position.set(cx + 4.85, 4.05, 6.6);
+    this.orbit.target.set(cx + 0.90, 3.20, 0.55);
     this.orbit.enabled = true;
     this.orbit.maxDistance = 12.0;
     this.orbit.minDistance = 2.6;
@@ -899,6 +934,7 @@ class OffroadApp {
     this._syncModeUI();
     this._syncDrivingToggleUI();
     this._renderMinimap();
+    this._renderCompass();
   }
 
   enterWorkshop() {
@@ -1032,10 +1068,14 @@ class OffroadApp {
     document.getElementById('hud-overlay').classList.toggle('hidden', this.mode !== 'driving');
     document.getElementById('workshop-overlay').classList.toggle('hidden', this.mode !== 'workshop');
     document.getElementById('photo-overlay')?.classList.toggle('hidden', this.mode !== 'photo');
+    if (this.mode !== 'driving') {
+      document.getElementById('boost-vignette')?.classList.remove('on');
+      document.getElementById('hud-smart-tip')?.classList.add('hidden');
+    }
     document.getElementById('lobby-credits').textContent = `${this.save.credits.toLocaleString()} CR`;
     document.getElementById('ws-credits').textContent = `${this.save.credits.toLocaleString()} CR`;
     const wsDrive = document.getElementById('btn-ws-drive');
-    if (wsDrive) wsDrive.textContent = this.savedDriveState ? 'RESUME TRAIL ▶' : 'DRIVE RIG ▶';
+    if (wsDrive) wsDrive.textContent = this.savedDriveState ? 'RESUME DRIVE ▶' : 'START DRIVE ▶';
   }
 
   _syncDrivingToggleUI() {
@@ -1044,10 +1084,18 @@ class OffroadApp {
     setAct('btn-diff', this.vehicle.diffLock);
     setAct('btn-psi', this.vehicle.airedDown18Psi);
     setAct('btn-winch', this.vehicle.winchActive);
-    setAct('btn-lights', this.vehicle.headlightsOn);
+    const lMode = this.vehicle.headlightMode > 0 ? this.vehicle.headlightMode : (this.vehicle.headlightsOn ? 2 : 0);
+    setAct('btn-lights', lMode > 0);
     setAct('btn-wipers', this.vehicle.wipersOn);
-    const psiEl = document.getElementById('btn-psi');
-    if (psiEl) psiEl.textContent = this.vehicle.airedDown18Psi ? '18 PSI' : '34 PSI';
+
+    // Update ONLY inner label spans so custom SVG icons inside buttons stay intact!
+    const lowLbl = document.getElementById('btn-4l-lbl');
+    if (lowLbl) lowLbl.textContent = this.vehicle.lowRange4L ? '4×4 LOW' : '4×4 HIGH';
+    const psiLbl = document.getElementById('btn-psi-lbl');
+    if (psiLbl) psiLbl.textContent = this.vehicle.airedDown18Psi ? 'MUD 18 PSI' : 'TYRE 34 PSI';
+    const lightLbl = document.getElementById('btn-lights-lbl');
+    if (lightLbl) lightLbl.textContent = lMode === 2 ? 'HIGH BEAM' : (lMode === 1 ? 'LOW BEAM' : 'HEADLIGHT');
+
     const muteEl = document.getElementById('btn-mute');
     if (muteEl) {
       muteEl.textContent = this.audio.muted ? 'AUDIO: MUTE' : 'AUDIO: ON';
@@ -1070,6 +1118,12 @@ class OffroadApp {
         <div class="ws-spec-cell"><div class="ws-spec-k">TOP SPEED</div><div class="ws-spec-v">${effTopKmh} KM/H</div></div>
         <div class="ws-spec-cell"><div class="ws-spec-k">MASS / LIFT</div><div class="ws-spec-v">${spec.mass}KG · +${totalLiftCm}CM</div></div>
       `;
+    }
+
+    const plateInp = document.getElementById('ws-plate-input');
+    const curPlate = u.numberPlate || 'KA 01 EX 4040';
+    if (plateInp && document.activeElement !== plateInp && plateInp.value !== curPlate) {
+      plateInp.value = curPlate;
     }
 
     const liftCm = Math.round((u.customLift || 0) * 100);
@@ -1317,6 +1371,8 @@ class OffroadApp {
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       this.audio.init();
       const k = e.code;
       if (this.mode === 'intro') {
@@ -1345,16 +1401,16 @@ class OffroadApp {
       if (k === 'KeyC') this.cycleCameraMode();
       else if (k === 'KeyV') this.setCameraMode(this.camMode === 'fpp' ? 'tpp' : 'fpp');
       else if (k === 'KeyU') this.enterPhotoMode();
-      else if (k === 'KeyG') { this.audio.playHorn(); this._hornCount++; this.showToast('4×4 HORN'); }
+      else if (k === 'KeyG') { this.audio.playHorn(); this._hornCount++; this.showToast('4×4 GHAT HORN'); }
       else if (k.startsWith('Digit') && k.length === 6) {
         const n = parseInt(k[5], 10);
         if (n >= 1 && n <= CAMERA_MODES.length) this.setCameraMode(CAMERA_MODES[n - 1]);
       }
-      else if (k === 'KeyL') { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4L LOW-RANGE ENGAGED' : '4H HIGH-RANGE'); }
+      else if (k === 'KeyL') { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4×4 LOW-RANGE ENGAGED' : '4×4 HIGH-RANGE'); }
       else if (k === 'KeyK') { this.vehicle.diffLock = !this.vehicle.diffLock; this._syncDrivingToggleUI(); this.showToast(this.vehicle.diffLock ? 'DIFF LOCK ENGAGED' : 'DIFF OPEN'); }
-      else if (k === 'KeyP') { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? 'TIRES AIRED DOWN: 18 PSI' : 'TIRES INFLATED: 34 PSI'); }
+      else if (k === 'KeyP') { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? 'MUD 18 PSI AIR-DOWN' : 'TYRE 34 PSI TRAIL'); }
       else if (k === 'KeyF') { this.showToast(this.vehicle.toggleWinch()); this._syncDrivingToggleUI(); }
-      else if (k === 'KeyH') { this.vehicle.headlightsOn = !this.vehicle.headlightsOn; this._syncDrivingToggleUI(); }
+      else if (k === 'KeyH') { this.cycleHeadlights(); }
       else if (k === 'KeyX') { this.vehicle.wipersOn = !this.vehicle.wipersOn; this._syncDrivingToggleUI(); }
       else if (k === 'KeyR') { this.recoverVehicle(); }
       else if (k === 'KeyM') { this.audio.toggleMute(); this._syncDrivingToggleUI(); this.showToast(this.audio.muted ? 'AUDIO MUTED' : 'AUDIO UNMUTED'); }
@@ -1481,9 +1537,20 @@ class OffroadApp {
       // Preserve expedition progress if we came from an active drive; otherwise start fresh!
       this.enterDriving(!!this.savedDriveState);
     };
-    document.getElementById('btn-hud-lobby').onclick = () => { this.audio.playClick(); this.enterLobby(); };
-    document.getElementById('btn-hud-workshop').onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
+    const hudLobbyBtn = document.getElementById('btn-hud-lobby');
+    if (hudLobbyBtn) hudLobbyBtn.onclick = () => { this.audio.playClick(); this.enterLobby(); };
+    const hudWorkshopBtn = document.getElementById('btn-hud-workshop');
+    if (hudWorkshopBtn) hudWorkshopBtn.onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
     document.getElementById('btn-hud-menu').onclick = () => { this.audio.init(); this.audio.playClick(); this.setPauseMenuOpen(!this.menuOpen); };
+
+    // BGMI Clean Tabbed Lobby Dock
+    document.querySelectorAll('[data-lobby-tab]').forEach((b) => {
+      b.onclick = () => {
+        this.audio.init();
+        this.audio.playClick();
+        this.setLobbyTab(b.dataset.lobbyTab);
+      };
+    });
     document.getElementById('btn-cam').onclick = () => { this.audio.playClick(); this.cycleCameraMode(); };
     const povBtn = document.getElementById('btn-pov-picker');
     if (povBtn) povBtn.onclick = () => { this.audio.playClick(); this.setPovDrawerOpen(!this.povDrawerOpen); };
@@ -1496,7 +1563,7 @@ class OffroadApp {
     });
     document.getElementById('btn-recover').onclick = () => { this.audio.playClick(); this.recoverVehicle(); };
 
-    // Cinematic Photo Mode + Dual-Tone 4x4 Horn + Tap-to-Zoom Minimap
+    // Cinematic Photo Mode + Dual-Tone 4x4 Ghat Horn + Tap-to-Zoom Trail Map
     const photoOpenBtn = document.getElementById('btn-open-photo');
     if (photoOpenBtn) photoOpenBtn.onclick = () => { this.audio.playClick(); this.enterPhotoMode(); };
     const photoExitBtn = document.getElementById('btn-photo-exit');
@@ -1509,7 +1576,7 @@ class OffroadApp {
       this.audio.init();
       this.audio.playHorn();
       this._hornCount++;
-      this.showToast('4×4 HORN');
+      this.showToast('4×4 GHAT HORN');
     };
 
     const minimapWrap = document.getElementById('hud-minimap-wrap');
@@ -1558,11 +1625,11 @@ class OffroadApp {
     document.getElementById('btn-res-replay').onclick = () => { this.audio.playClick(); this.enterDriving(false); this.showToast('NEW HIGHLANDS RUN'); };
     document.getElementById('btn-res-workshop').onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
 
-    document.getElementById('btn-4l').onclick = () => { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4L LOW-RANGE ENGAGED' : '4H HIGH-RANGE'); };
+    document.getElementById('btn-4l').onclick = () => { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4×4 LOW-RANGE ENGAGED' : '4×4 HIGH-RANGE'); };
     document.getElementById('btn-diff').onclick = () => { this.vehicle.diffLock = !this.vehicle.diffLock; this._syncDrivingToggleUI(); this.showToast(this.vehicle.diffLock ? 'DIFF LOCK ENGAGED' : 'DIFF OPEN'); };
-    document.getElementById('btn-psi').onclick = () => { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? '18 PSI AIR-DOWN' : '34 PSI TRAIL'); };
+    document.getElementById('btn-psi').onclick = () => { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? 'MUD 18 PSI AIR-DOWN' : 'TYRE 34 PSI TRAIL'); };
     document.getElementById('btn-winch').onclick = () => { this.showToast(this.vehicle.toggleWinch()); this._syncDrivingToggleUI(); };
-    document.getElementById('btn-lights').onclick = () => { this.vehicle.headlightsOn = !this.vehicle.headlightsOn; this._syncDrivingToggleUI(); };
+    document.getElementById('btn-lights').onclick = () => { this.cycleHeadlights(); };
     document.getElementById('btn-wipers').onclick = () => { this.vehicle.wipersOn = !this.vehicle.wipersOn; this._syncDrivingToggleUI(); };
 
     document.querySelectorAll('[data-wx]').forEach((b) => {
@@ -1574,6 +1641,47 @@ class OffroadApp {
     document.querySelectorAll('[data-ws-cam]').forEach((b) => {
       b.onclick = () => { this.audio.playClick(); this.focusWorkshopCamera(b.dataset.wsCam); };
     });
+
+    // Live 3D Indian HSRP RTO Number Plate Customizer
+    const plateInp = document.getElementById('ws-plate-input');
+    const platePresetsEl = document.getElementById('ws-plate-presets');
+    const syncPlatePresetChips = (txt) => {
+      if (!platePresetsEl) return;
+      platePresetsEl.querySelectorAll('.chip-btn').forEach((c) => {
+        c.classList.toggle('active', c.dataset.platePreset === txt);
+      });
+    };
+    if (plateInp) {
+      plateInp.oninput = () => {
+        this.vehicle.updateNumberPlateText(plateInp.value);
+        this.save.equipped.numberPlate = this.vehicle.upgrades.numberPlate;
+        this._persistSave();
+        syncPlatePresetChips(this.vehicle.upgrades.numberPlate);
+      };
+      plateInp.onfocus = () => {
+        if (this.mode === 'workshop') this.focusWorkshopCamera('front');
+      };
+    }
+    if (platePresetsEl) {
+      platePresetsEl.innerHTML = '';
+      for (const preset of INDIAN_RTO_PRESETS) {
+        const b = document.createElement('button');
+        b.className = 'chip-btn' + ((this.save.equipped.numberPlate || 'KA 01 EX 4040') === preset ? ' active' : '');
+        b.dataset.platePreset = preset;
+        b.textContent = preset;
+        b.onclick = () => {
+          this.audio.playClick();
+          this.vehicle.updateNumberPlateText(preset);
+          this.save.equipped.numberPlate = this.vehicle.upgrades.numberPlate;
+          if (plateInp) plateInp.value = this.vehicle.upgrades.numberPlate;
+          syncPlatePresetChips(this.vehicle.upgrades.numberPlate);
+          this._persistSave();
+          this.focusWorkshopCamera('front');
+          this.showToast(`RTO PLATE: ${this.vehicle.upgrades.numberPlate}`);
+        };
+        platePresetsEl.appendChild(b);
+      }
+    }
 
     // Live Customizer Inputs (wired once for buttery 60 FPS dragging without DOM rebuild!)
     const pPick = document.getElementById('ws-custom-paint');
@@ -1744,6 +1852,13 @@ class OffroadApp {
   }
 
   _updateDrivingCamera(dt) {
+    // Dynamic BGMI/automotive speed-FOV surge during Turbo Boost!
+    const targetFov = this._fovForCamMode(this.camMode) + (this.vehicle.boostActive ? 5.0 : 0.0);
+    if (Math.abs(this.camera.fov - targetFov) > 0.08) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, (dt || 0.016) * 7.5);
+      this.camera.updateProjectionMatrix();
+    }
+
     if (this.camMode === 'orbit') {
       const tgt = this.vehicle.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
       const delta = tgt.clone().sub(this.orbit.target);
@@ -1823,6 +1938,84 @@ class OffroadApp {
     const arrows = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'];
     const idx = ((Math.round(delta / (Math.PI / 4)) % 8) + 8) % 8;
     return arrows[idx];
+  }
+
+  _renderCompass(targetX = null, targetZ = null) {
+    const canvas = document.getElementById('hud-compass');
+    if (!canvas || !this.vehicle) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w * 0.5;
+    ctx.clearRect(0, 0, w, h);
+
+    // Three.js RHS: +Z = North (0°), -X = East (90°), -Z = South (180°), +X = West (270°)
+    const headingDeg = (((-this.vehicle.yaw * 180 / Math.PI) % 360) + 360) % 360;
+    const spanDeg = 140;
+    const pxPerDeg = w / spanDeg;
+
+    const CARDINALS = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+    const startDeg = Math.floor((headingDeg - spanDeg * 0.55) / 5) * 5;
+    const endDeg = Math.ceil((headingDeg + spanDeg * 0.55) / 5) * 5;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let deg = startDeg; deg <= endDeg; deg += 5) {
+      const x = cx + (deg - headingDeg) * pxPerDeg;
+      if (x < 6 || x > w - 6) continue;
+      const norm = ((deg % 360) + 360) % 360;
+      const fade = 1 - Math.min(1, Math.abs(x - cx) / (w * 0.5)) * 0.72;
+
+      const isMajor = (norm % 15) === 0;
+      const cardinal = CARDINALS[norm];
+      ctx.strokeStyle = cardinal ? `rgba(242, 169, 46, ${fade.toFixed(2)})` : `rgba(222, 209, 182, ${(fade * (isMajor ? 0.65 : 0.30)).toFixed(2)})`;
+      ctx.lineWidth = cardinal ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, h - 1);
+      ctx.lineTo(x, h - (cardinal ? 7 : (isMajor ? 5 : 3)));
+      ctx.stroke();
+
+      if (cardinal) {
+        ctx.font = norm === 0 ? '900 10px Inter, sans-serif' : '800 9px Inter, sans-serif';
+        ctx.fillStyle = norm === 0 ? `rgba(242, 169, 46, ${fade.toFixed(2)})` : `rgba(235, 224, 200, ${fade.toFixed(2)})`;
+        ctx.fillText(cardinal, x, 11);
+      } else if (isMajor && (norm % 30) === 0) {
+        ctx.font = '700 8px Inter, sans-serif';
+        ctx.fillStyle = `rgba(182, 194, 186, ${(fade * 0.85).toFixed(2)})`;
+        ctx.fillText(String(norm), x, 11);
+      }
+    }
+
+    // Active Objective Diamond Marker (Checkpoint or Supply Crate)
+    if (targetX !== null && targetZ !== null) {
+      const targetYaw = Math.atan2(targetX - this.vehicle.pos.x, targetZ - this.vehicle.pos.z);
+      const targetDeg = (((-targetYaw * 180 / Math.PI) % 360) + 360) % 360;
+      let dDeg = targetDeg - headingDeg;
+      while (dDeg > 180) dDeg -= 360;
+      while (dDeg < -180) dDeg += 360;
+      const mx = Math.max(10, Math.min(w - 10, cx + dDeg * pxPerDeg));
+      ctx.save();
+      ctx.translate(mx, h - 5);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ffd452';
+      ctx.strokeStyle = '#121719';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
+      ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
+      ctx.restore();
+    }
+
+    // BGMI Top-Center Amber Heading Caret
+    ctx.fillStyle = '#f2a92e';
+    ctx.beginPath();
+    ctx.moveTo(cx, 6);
+    ctx.lineTo(cx - 4.2, 0.5);
+    ctx.lineTo(cx + 4.2, 0.5);
+    ctx.closePath();
+    ctx.fill();
   }
 
   _renderMinimap() {
@@ -2007,6 +2200,45 @@ class OffroadApp {
       boostBtn.classList.toggle('boosting', !!this.vehicle.boostActive);
       boostBtn.classList.toggle('overheat', !!this.vehicle.boostOverheated);
     }
+    const boostVig = document.getElementById('boost-vignette');
+    if (boostVig) boostVig.classList.toggle('on', !!this.vehicle.boostActive && this.mode === 'driving');
+
+    // Dynamic Brake / Reverse Pedal Label & Glow
+    const brakeBtn = document.getElementById('ctrl-brake');
+    const brakeLbl = document.getElementById('ctrl-brake-lbl');
+    const isReversing = this.vehicle.gear < 0;
+    if (brakeBtn) brakeBtn.classList.toggle('reversing', isReversing);
+    if (brakeLbl) brakeLbl.textContent = isReversing ? 'REVERSE' : 'BRAKE / REV';
+
+    // Smart Contextual Off-Road Driving Tips + Pulsing Button Hints
+    const tipEl = document.getElementById('hud-smart-tip');
+    const b4l = document.getElementById('btn-4l');
+    const bPsi = document.getElementById('btn-psi');
+    const bWinch = document.getElementById('btn-winch');
+    const bLights = document.getElementById('btn-lights');
+    if (tipEl) {
+      const inMud = (this.vehicle.currentSurface === 'Mud' || this.vehicle.currentSurface === 'WetMud');
+      const needsMudHelp = inMud && this.input.throttle > 0.25 && Math.abs(this.vehicle.speedMps) < 4.5 && (!this.vehicle.lowRange4L || !this.vehicle.airedDown18Psi);
+      const needsWinchHelp = (this.vehicle.stuckTimer || 0) > 1.8 && !this.vehicle.winchActive;
+      const lightsOn = (this.vehicle.headlightMode > 0) || !!this.vehicle.headlightsOn;
+      const needsNightLight = (this.weatherKey === 'night') && !lightsOn;
+
+      let tipText = '';
+      if (needsMudHelp) tipText = 'TIP: ENGAGE 4×4 LOW OR MUD 18 PSI';
+      else if (needsWinchHelp) tipText = 'TIP: TAP WINCH TO PULL FREE';
+      else if (needsNightLight) tipText = 'TIP: TURN ON HEADLIGHT';
+
+      if (tipText) {
+        tipEl.textContent = tipText;
+        tipEl.classList.remove('hidden');
+      } else {
+        tipEl.classList.add('hidden');
+      }
+      if (b4l) b4l.classList.toggle('tip-pulse', needsMudHelp && !this.vehicle.lowRange4L);
+      if (bPsi) bPsi.classList.toggle('tip-pulse', needsMudHelp && !this.vehicle.airedDown18Psi);
+      if (bWinch) bWinch.classList.toggle('tip-pulse', !needsMudHelp && needsWinchHelp);
+      if (bLights) bLights.classList.toggle('tip-pulse', !needsMudHelp && !needsWinchHelp && needsNightLight);
+    }
 
     // Sync Virtual Steering Wheel graphic when driving with keyboard
     if (this.steerMode === 'wheel' && !this._wheelDragging) {
@@ -2048,7 +2280,7 @@ class OffroadApp {
           this._awardXp(80);
           this._persistSave();
           this.audio.playDiscoveryChime();
-          this.showToast(`★ RELIC FOUND: ${cr.name} · +120 CR · +80 XP`);
+          this.showToast(`★ SUPPLY CRATE FOUND: ${cr.name} · +120 CR · +80 XP`);
 
           if (m.type === 'relics' && this.missionRelicsCollected >= (m.relicGoal || 3) && !this.missionCompleted && !this.missionFailed) {
             this.missionCompleted = true;
@@ -2065,11 +2297,12 @@ class OffroadApp {
       const totalRelics = this.world.discoveryCrates.length;
       const foundRelics = Object.keys(this.save.discoveredRelics || {}).length;
       const relEl = document.getElementById('hud-relics');
-      if (relEl) relEl.textContent = `RELICS ${foundRelics}/${totalRelics}`;
+      if (relEl) relEl.textContent = `CRATES ${foundRelics}/${totalRelics}`;
     }
 
     // Mission Objective & Checkpoint Progression
     const objEl = document.getElementById('hud-objective');
+    let objX = null, objZ = null;
     if (m.type === 'relics') {
       const goal = m.relicGoal || 3;
       let nearest = null;
@@ -2080,10 +2313,11 @@ class OffroadApp {
         if (d < bestDist) { bestDist = d; nearest = cr; }
       }
       if (!this.missionCompleted && nearest) {
+        objX = nearest.x; objZ = nearest.z;
         const arrow = this._bearingArrowTo(nearest.x, nearest.z);
-        objEl.textContent = `${arrow} RELIC ${this.missionRelicsCollected}/${goal} · ${Math.round(bestDist)} m`;
+        objEl.textContent = `${arrow} CRATE ${this.missionRelicsCollected}/${goal} · ${Math.round(bestDist)} m`;
       } else {
-        objEl.textContent = '★ RELIC HUNT COMPLETE · FREE EXPLORE';
+        objEl.textContent = '★ CRATE HUNT COMPLETE · FREE EXPLORE';
       }
     } else {
       const activeIndices = m.checkpointIndices || [];
@@ -2120,6 +2354,7 @@ class OffroadApp {
         }
       }
       if (nextCp) {
+        objX = nextCp.x; objZ = nextCp.z;
         const dist = Math.round(Math.hypot(this.vehicle.pos.x - nextCp.x, this.vehicle.pos.z - nextCp.z));
         const arrow = this._bearingArrowTo(nextCp.x, nextCp.z);
         objEl.textContent = `${arrow} CHECKPOINT ${reachedCount + 1}/${activeIndices.length} · ${dist} m`;
@@ -2128,7 +2363,12 @@ class OffroadApp {
       }
     }
 
-    // Refresh Live Top-Right Topo Minimap every 4 frames for crisp 60 FPS mobile performance
+    // Refresh Live Top-Center 360° BGMI Compass Ribbon every 2 frames
+    if ((this._compassCounter++ % 2) === 0) {
+      this._renderCompass(objX, objZ);
+    }
+
+    // Refresh Live Top-Right Trail Map every 4 frames for crisp 60 FPS mobile performance
     if ((this._minimapCounter++ % 4) === 0) {
       this._renderMinimap();
     }

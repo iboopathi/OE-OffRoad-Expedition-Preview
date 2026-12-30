@@ -48,82 +48,131 @@
     -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--border);
     border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
   }
 
   .chip-btn {
-    background: rgba(24, 30, 33, 0.85); color: var(--text);
+    background: rgba(20, 26, 30, 0.88); color: var(--text);
     border: 1px solid var(--border); border-radius: 7px;
-    padding: 6px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.9px;
-    cursor: pointer; transition: all 0.16s ease;
+    padding: 6px 10px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.7px;
+    cursor: pointer; transition: transform 0.10s ease, background 0.16s ease, border-color 0.16s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    white-space: nowrap;
   }
+  .chip-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
   .chip-btn:hover { border-color: var(--sand); }
+  .chip-btn:active { transform: scale(0.93); }
   .chip-btn.active { background: var(--forest); border-color: var(--sand); color: #fff; }
   .chip-btn.accent-active.active { background: var(--accent); border-color: #ffd3a6; color: #111; }
+  .chip-btn.tip-pulse {
+    border-color: #ffd066 !important;
+    box-shadow: 0 0 0 2px rgba(242, 169, 46, 0.55), 0 0 14px rgba(242, 169, 46, 0.45);
+    animation: recPulse 0.9s ease-in-out infinite;
+  }
 
-  /* Toast Banner (non-obstructive upper center, cleanly below top HUD bar!) */
+  /* Subtle Fullscreen Turbo Boost Radial Vignette UFX */
+  #boost-vignette {
+    position: fixed; inset: 0; z-index: 6; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(235, 118, 28, 0.28) 100%);
+    opacity: 0; transition: opacity 0.18s ease;
+  }
+  #boost-vignette.on { opacity: 1; }
+
+  /* Toast Banner (non-obstructive upper center, cleanly below Compass!) */
   #toast-banner {
-    position: fixed; top: max(54px, calc(env(safe-area-inset-top) + 46px)); left: 50%;
+    position: fixed; top: max(48px, calc(env(safe-area-inset-top) + 42px)); left: 50%;
     transform: translate(-50%, -12px); z-index: 40;
-    background: rgba(17, 21, 23, 0.92); border: 1px solid var(--accent);
-    color: var(--sand); font-size: 11px; font-weight: 700; letter-spacing: 1.4px;
-    padding: 6px 15px; border-radius: 20px; opacity: 0; pointer-events: none;
+    background: rgba(17, 21, 23, 0.94); border: 1px solid var(--accent);
+    color: var(--sand); font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px;
+    padding: 5px 14px; border-radius: 20px; opacity: 0; pointer-events: none;
     transition: all 0.22s ease; white-space: nowrap;
   }
   #toast-banner.show { opacity: 1; transform: translate(-50%, 0); }
 
+  /* Smart Contextual Off-Road Driving Tip (floats quietly above bottom gauge only when needed) */
+  #hud-smart-tip {
+    position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 22;
+    padding: 4px 12px; border-radius: 14px; pointer-events: none;
+    background: rgba(16, 22, 24, 0.90); border: 1px solid rgba(242, 169, 46, 0.72);
+    color: #ffe2a6; font-size: 9.5px; font-weight: 800; letter-spacing: 1.1px;
+    white-space: nowrap; transition: opacity 0.2s ease;
+  }
+  #hud-smart-tip.hidden { opacity: 0; display: none !important; }
+
   /* =========================================================
-     1. LIVING 3D HIGHLANDS BASECAMP LOBBY OVERLAY
+     1. LIVING 3D HIGHLANDS BASECAMP LOBBY OVERLAY (BGMI CLEAN!)
      ========================================================= */
   #lobby-overlay {
     display: flex; flex-direction: column; justify-content: space-between;
     padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   }
   .lobby-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  .brand-block { padding: 10px 14px; }
-  .brand-title { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: var(--sand); line-height: 1.1; }
-  .brand-tag { font-size: 10px; letter-spacing: 2px; color: var(--muted); margin-top: 3px; }
-  .engine-pill {
-    display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 4px;
-    background: rgba(61, 86, 55, 0.45); border: 1px solid rgba(222, 209, 182, 0.28);
-    font-size: 9px; font-weight: 700; letter-spacing: 1.1px; color: var(--sand);
-  }
+  .brand-block { padding: 9px 14px; border-left: 3px solid var(--accent); }
+  .brand-title { font-size: 20px; font-weight: 900; letter-spacing: 3px; color: var(--sand); line-height: 1.1; }
+  .brand-tag { font-size: 10px; font-weight: 700; letter-spacing: 1.6px; color: var(--accent); margin-top: 3px; }
   .lobby-top-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .credit-pill { padding: 7px 12px; font-size: 12px; font-weight: 800; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+  .credit-pill { padding: 7px 12px; font-size: 12px; font-weight: 900; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
 
   .lobby-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-  .lobby-controls-card { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-width: 440px; }
+  .lobby-dock { display: flex; flex-direction: column; gap: 7px; max-width: min(440px, 94vw); }
+  .lobby-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .lobby-tab-btn {
+    background: rgba(16, 21, 24, 0.84); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 11px; font-size: 10px; font-weight: 800; letter-spacing: 1.1px;
+    cursor: pointer; backdrop-filter: blur(8px); transition: all 0.14s ease;
+  }
+  .lobby-tab-btn.active { background: rgba(217, 122, 38, 0.22); border-color: var(--accent); color: var(--sand); }
+  .lobby-controls-card { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .lobby-pane { display: flex; flex-direction: column; gap: 7px; }
+  .lobby-pane.hidden { display: none !important; }
   .ctrl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .ctrl-label { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: var(--muted); min-width: 68px; }
+  .ctrl-label { font-size: 9.5px; font-weight: 800; letter-spacing: 1.1px; color: var(--muted); min-width: 68px; }
   .lobby-cta-stack { display: flex; gap: 10px; align-items: center; }
   .btn-workshop {
-    background: var(--graphite); color: var(--sand); border: 1px solid var(--sand);
-    padding: 13px 20px; border-radius: 10px; font-size: 12px; font-weight: 800;
-    letter-spacing: 1.6px; cursor: pointer; backdrop-filter: blur(8px);
+    background: var(--graphite); color: var(--sand); border: 1px solid rgba(222, 209, 182, 0.52);
+    padding: 13px 18px; border-radius: 10px; font-size: 11.5px; font-weight: 800;
+    letter-spacing: 1.5px; cursor: pointer; backdrop-filter: blur(8px);
+    transition: transform 0.1s ease, background 0.16s ease;
   }
   .btn-workshop:hover { background: rgba(222, 209, 182, 0.16); }
+  .btn-workshop:active, .btn-start:active { transform: scale(0.95); }
   .btn-start {
-    background: linear-gradient(135deg, #d97a26, #b85d12); color: #111;
-    border: none; padding: 14px 28px; border-radius: 10px;
+    background: linear-gradient(135deg, #f0922b, #c26110); color: #111;
+    border: 1px solid #ffd599; padding: 14px 28px; border-radius: 10px;
     font-size: 13px; font-weight: 900; letter-spacing: 2px; cursor: pointer;
-    box-shadow: 0 6px 22px rgba(217, 122, 38, 0.35);
+    box-shadow: 0 6px 24px rgba(217, 122, 38, 0.42);
+    transition: transform 0.1s ease, filter 0.16s ease;
   }
   .btn-start:hover { filter: brightness(1.08); }
 
   /* =========================================================
-     2. CLEAN UNOBSTRUCTED DRIVING HUD (SAFE-AREA AWARE)
+     2. DECLUTTERED BGMI DRIVING HUD (SAFE-AREA AWARE)
      ========================================================= */
   #hud-overlay {
     display: flex; flex-direction: column; justify-content: space-between;
     padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .hud-mission-box { padding: 8px 12px; min-width: 190px; }
-  .hud-zone-title { font-size: 12px; font-weight: 800; letter-spacing: 1.4px; color: var(--sand); }
-  .hud-obj-line { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--accent); margin-top: 2px; }
-  .hud-surf-line { font-size: 10px; letter-spacing: 0.9px; color: var(--muted); margin-top: 2px; }
+  .hud-mission-box { padding: 7px 11px; min-width: 185px; border-left: 3px solid var(--accent); }
+  .hud-zone-title { font-size: 11.5px; font-weight: 900; letter-spacing: 1.3px; color: var(--sand); }
+  .hud-obj-line { font-size: 10px; font-weight: 800; letter-spacing: 0.9px; color: var(--accent); margin-top: 2px; }
+  .hud-surf-line { font-size: 9.5px; font-weight: 700; letter-spacing: 0.8px; color: var(--muted); margin-top: 2px; }
 
-  .hud-top-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-  .fps-tag { font-size: 10px; font-weight: 700; color: var(--muted); padding: 6px 8px; }
+  /* Top-Center BGMI 360° Bearing Compass Ribbon */
+  #hud-compass-wrap {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    z-index: 16; width: 224px; height: 28px; padding: 2px 4px;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+    border-top: 2px solid rgba(217, 122, 38, 0.72);
+  }
+  #hud-compass { width: 100%; height: 100%; display: block; }
+
+  .hud-top-actions { display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; justify-content: flex-end; }
+  .fps-tag { font-size: 10px; font-weight: 800; color: #7ed48c; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+  .cam-split { display: inline-flex; align-items: stretch; }
+  .cam-split #btn-cam { border-radius: 7px 0 0 7px; border-right: none; }
+  .cam-split #btn-pov-picker { border-radius: 0 7px 7px 0; padding: 6px 8px; }
   .pov-drawer {
     position: fixed; top: max(48px, calc(env(safe-area-inset-top) + 42px));
     right: max(12px, env(safe-area-inset-right)); z-index: 25;
@@ -139,47 +188,52 @@
   .steer-row { display: flex; gap: 8px; }
   .drive-btn {
     width: 64px; height: 56px; border-radius: 12px;
-    background: rgba(18, 23, 26, 0.78); color: var(--sand);
-    border: 1px solid rgba(222, 209, 182, 0.28);
+    background: rgba(18, 23, 26, 0.80); color: var(--sand);
+    border: 1px solid rgba(222, 209, 182, 0.30);
     font-size: 18px; font-weight: 800; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    backdrop-filter: blur(6px); touch-action: none;
+    backdrop-filter: blur(6px); touch-action: none; transition: transform 0.08s ease;
   }
-  .drive-btn.pressed, .drive-btn:active { background: rgba(217, 122, 38, 0.85); color: #111; border-color: #ffd8b0; }
+  .drive-btn.pressed, .drive-btn:active { background: rgba(217, 122, 38, 0.88); color: #111; border-color: #ffd8b0; transform: scale(0.93); }
 
   .hud-center-gauge {
-    padding: 8px 14px; display: flex; align-items: center; gap: 14px;
-    min-width: 196px;
+    padding: 8px 13px; display: flex; align-items: center; gap: 12px;
+    min-width: 204px; border-bottom: 2px solid rgba(217, 122, 38, 0.62);
   }
-  .speed-block { text-align: center; min-width: 48px; }
+  .speed-block { text-align: center; min-width: 46px; }
   #hud-speed { font-size: 26px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
-  .speed-unit { font-size: 9px; letter-spacing: 1.2px; color: var(--muted); }
+  .speed-unit { font-size: 8.5px; font-weight: 800; letter-spacing: 1.1px; color: var(--muted); }
   #hud-gear {
     width: 34px; height: 34px; border-radius: 8px;
     background: rgba(217, 122, 38, 0.18); border: 1px solid var(--accent);
     color: var(--accent); font-size: 14px; font-weight: 900;
     display: flex; align-items: center; justify-content: center;
   }
-  .bars-block { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 78px; }
+  .bars-block { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 78px; }
   .bar-row { display: flex; flex-direction: column; gap: 2px; }
-  .bar-lbl { font-size: 8px; letter-spacing: 1px; color: var(--muted); }
+  .bar-lbl { font-size: 7.5px; font-weight: 800; letter-spacing: 1px; color: var(--muted); }
   .bar-track { height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
   .bar-fill { height: 100%; background: var(--accent); width: 20%; transition: width 0.08s linear; }
   .bar-fill.fuel { background: #6b965d; }
 
   .hud-right-cluster { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-  .tactical-strip { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 286px; }
+  .tactical-strip { display: grid; grid-template-columns: repeat(4, auto); gap: 5px; justify-content: end; }
+  .tactical-strip .chip-btn { padding: 5px 8px; font-size: 9.5px; }
   .pedal-row { display: flex; gap: 8px; align-items: flex-end; }
   .pedal-btn {
-    width: 66px; height: 68px; border-radius: 12px;
-    background: rgba(18, 23, 26, 0.80); color: var(--sand);
-    border: 1px solid rgba(222, 209, 182, 0.28);
-    font-size: 11px; font-weight: 800; letter-spacing: 1px;
+    width: 72px; height: 70px; border-radius: 12px;
+    background: linear-gradient(180deg, rgba(28, 34, 38, 0.86), rgba(14, 18, 21, 0.90));
+    color: var(--sand); border: 1px solid rgba(222, 209, 182, 0.32);
+    font-size: 9.5px; font-weight: 900; letter-spacing: 0.7px;
     cursor: pointer; backdrop-filter: blur(6px); touch-action: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 0.08s ease, background 0.12s ease;
   }
-  .pedal-btn.gas { height: 82px; border-color: rgba(217, 122, 38, 0.6); }
-  .pedal-btn.hb { width: 52px; height: 54px; font-size: 10px; }
-  .pedal-btn.pressed, .pedal-btn:active { background: var(--accent); color: #111; }
+  .pedal-btn svg { width: 22px; height: 22px; opacity: 0.88; }
+  .pedal-btn.gas { height: 84px; border-color: rgba(217, 122, 38, 0.72); }
+  .pedal-btn.hb { width: 62px; height: 56px; font-size: 8.5px; }
+  .pedal-btn.reversing { border-color: #ff6b52; color: #ffad9c; }
+  .pedal-btn.pressed, .pedal-btn:active { background: var(--accent); color: #111; transform: scale(0.93); }
 
   /* =========================================================
      3. INTERACTIVE 3D AUTOMOTIVE WORKSHOP SIDEBAR
@@ -221,6 +275,19 @@
   }
   .mini-btn.primary { background: var(--forest); border-color: rgba(222,209,182,0.35); color: #fff; }
 
+  /* Indian HSRP Plate Editor inside 3D Garage */
+  .plate-input-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .plate-input {
+    flex: 1; background: #f2f5f2; color: #111518; font-weight: 900; letter-spacing: 1.8px;
+    font-size: 12px; padding: 6px 10px; border-radius: 6px; border: 2px solid #164ea6;
+    text-transform: uppercase; user-select: text;
+  }
+  .about-box {
+    font-size: 9.5px; color: var(--muted); line-height: 1.45;
+    background: rgba(12, 16, 18, 0.72); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 9px;
+  }
+
   .ws-spec-bar {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px;
   }
@@ -259,19 +326,20 @@
     border-top: 1px solid rgba(222, 209, 182, 0.12); padding-top: 5px;
   }
 
-  /* Live Top-Right Tactical Topo Minimap */
+  /* Live Top-Right Tactical Trail Map */
   #hud-minimap-wrap {
-    position: fixed; top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    position: fixed; top: max(50px, calc(env(safe-area-inset-top) + 42px));
     right: max(12px, env(safe-area-inset-right)); z-index: 14;
     width: 106px; height: 106px; padding: 4px; cursor: pointer;
     transition: width 0.2s ease, height 0.2s ease;
+    border-color: rgba(217, 122, 38, 0.45);
   }
   #hud-minimap-wrap.expanded { width: 158px; height: 158px; }
   #hud-minimap-wrap.hidden { display: none !important; }
   #hud-minimap { width: 100%; height: 100%; border-radius: 7px; display: block; }
   .minimap-lbl {
-    position: absolute; bottom: 5px; left: 7px; font-size: 8px; font-weight: 800;
-    letter-spacing: 1px; color: rgba(222, 209, 182, 0.78); pointer-events: none;
+    position: absolute; bottom: 5px; left: 7px; font-size: 7.5px; font-weight: 800;
+    letter-spacing: 1px; color: rgba(222, 209, 182, 0.80); pointer-events: none;
   }
 
   /* Mission Countdown Timer Badge */
@@ -284,7 +352,7 @@
   .hud-timer.urgent { background: rgba(220, 42, 30, 0.45); border-color: #ff6b5a; color: #fff; animation: recPulse 0.6s infinite; }
   .hud-timer.hidden { display: none !important; }
 
-  /* 4-Wheel Traction & Pitch/Roll Micro-Telemetry inside Center Gauge */
+  /* 4-Tyre Traction & Slope Inclinometer inside Center Gauge */
   .wheel-telem-col {
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     padding-left: 8px; border-left: 1px solid rgba(222, 209, 182, 0.16);
@@ -312,7 +380,7 @@
   .virtual-wheel:active { cursor: grabbing; border-color: var(--accent); }
   #wheel-svg { width: 96px; height: 96px; transition: transform 0.04s linear; pointer-events: none; }
 
-  /* Boost button overheat & active styling */
+  /* Turbo button overheat & active styling */
   #btn-boost.boosting { background: #ff5b26 !important; color: #fff !important; border-color: #ffd09a !important; box-shadow: 0 0 14px rgba(255, 91, 38, 0.65); }
   #btn-boost.overheat { background: rgba(170, 32, 24, 0.7) !important; color: #ffb8b0 !important; border-color: #ff6050 !important; }
 
@@ -331,46 +399,55 @@
     .hud-center-gauge { min-width: 146px; padding: 6px 10px; gap: 8px; }
     #hud-speed { font-size: 20px; }
     .drive-btn { width: 52px; height: 48px; }
-    .pedal-btn { width: 52px; height: 56px; font-size: 10px; }
-    .pedal-btn.gas { height: 66px; }
-    .pedal-btn.hb { width: 42px; height: 44px; }
+    .pedal-btn { width: 56px; height: 58px; font-size: 8.5px; }
+    .pedal-btn svg { width: 17px; height: 17px; }
+    .pedal-btn.gas { height: 68px; }
+    .pedal-btn.hb { width: 48px; height: 46px; font-size: 7.5px; }
     .ws-sidebar { width: min(300px, 88vw); }
-    .lobby-controls-card { max-width: 100%; }
+    .lobby-dock { max-width: 100%; }
   }
   @media (max-width: 560px) {
     .hud-top { flex-direction: column; align-items: stretch; gap: 6px; }
-    .hud-top-actions { justify-content: flex-start; gap: 4px; }
+    .hud-top-actions { justify-content: flex-start; gap: 4px; flex-wrap: wrap; }
     .hud-top-actions .chip-btn { padding: 4px 7px; font-size: 9px; }
-    #hud-minimap-wrap { top: 112px; right: 12px; width: 78px; height: 78px; }
-    #toast-banner { top: 158px; font-size: 10px; padding: 5px 12px; }
+    #hud-compass-wrap { top: 108px; left: 12px; transform: none; width: 176px; height: 24px; }
+    #hud-minimap-wrap { top: 108px; right: 12px; width: 78px; height: 78px; }
+    #toast-banner { top: 144px; font-size: 10px; padding: 5px 12px; }
+    #hud-smart-tip { bottom: 204px; font-size: 8.5px; }
     .hud-bottom { position: relative; align-items: flex-end; }
     .hud-center-gauge {
-      position: fixed; bottom: 136px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 140px; left: 50%; transform: translateX(-50%);
       min-width: 162px; padding: 5px 9px; gap: 7px;
     }
-    .tactical-strip { max-width: 214px; gap: 3px; }
-    .tactical-strip .chip-btn { padding: 4px 5px; font-size: 8.5px; letter-spacing: 0.4px; }
+    .tactical-strip { grid-template-columns: repeat(4, auto); gap: 3px; }
+    .tactical-strip .chip-btn { padding: 4px 4px; font-size: 7.5px; letter-spacing: 0.2px; }
+    .tactical-strip .chip-btn svg { display: none; }
     .drive-btn { width: 46px; height: 44px; font-size: 15px; }
     .virtual-wheel { width: 92px; height: 92px; }
     #wheel-svg { width: 78px; height: 78px; }
-    .pedal-btn { width: 46px; height: 50px; font-size: 9px; }
-    .pedal-btn.gas { height: 60px; }
-    .pedal-btn.hb { width: 38px; height: 40px; font-size: 8px; }
+    .pedal-btn { width: 52px; height: 52px; font-size: 7.5px; gap: 2px; }
+    .pedal-btn svg { width: 15px; height: 15px; }
+    .pedal-btn.gas { height: 62px; }
+    .pedal-btn.hb { width: 46px; height: 42px; font-size: 7px; }
   }
   @media (max-height: 460px) {
     .brand-title { font-size: 16px; }
     .mission-desc-line { display: none; }
     .lobby-controls-card { padding: 6px 9px; gap: 4px; }
     .lobby-controls-card .chip-btn { padding: 4px 7px; font-size: 9px; }
-    .hud-mission-box { padding: 5px 9px; }
+    .hud-mission-box { padding: 5px 9px; min-width: 165px; }
+    #hud-compass-wrap { width: 164px; height: 24px; }
     .hud-top-actions { gap: 4px; }
     .hud-top-actions .chip-btn { padding: 4px 7px; font-size: 9px; }
-    #hud-minimap-wrap { top: 54px; right: 12px; width: 72px; height: 72px; }
+    #hud-minimap-wrap { top: 46px; right: 12px; width: 70px; height: 70px; }
+    .tactical-strip .chip-btn { padding: 4px 6px; font-size: 8.5px; }
     .drive-btn { width: 50px; height: 42px; }
     .virtual-wheel { width: 88px; height: 88px; }
     #wheel-svg { width: 74px; height: 74px; }
-    .pedal-btn { width: 52px; height: 48px; }
-    .pedal-btn.gas { height: 58px; }
+    .pedal-btn { width: 58px; height: 50px; font-size: 8px; }
+    .pedal-btn svg { width: 15px; height: 15px; }
+    .pedal-btn.gas { height: 60px; }
+    .pedal-btn.hb { width: 58px; height: 42px; font-size: 7px; letter-spacing: 0.2px; }
   }
 
   /* =========================================================
@@ -622,13 +699,14 @@
     </div>
   </div>
 
-  <!-- 1. LIVING 3D HIGHLANDS BASECAMP LOBBY -->
+  <div id="boost-vignette"></div>
+
+  <!-- 1. LIVING 3D HIGHLANDS BASECAMP LOBBY (BGMI CLEAN TABBED LAYOUT!) -->
   <div id="lobby-overlay" class="overlay hidden">
     <div class="lobby-top">
       <div class="glass-bar brand-block interactive">
         <div class="brand-title">OFFROAD: EXPEDITION</div>
-        <div class="brand-tag" id="lobby-vehicle-tag">THE HIGHLANDS · APEX SCOUT 4×4 (MODERN EXPEDITION SUV)</div>
-        <div class="engine-pill">WEBGL 2.0 3D ENGINE (THREE.JS r188 · SHARED UNITY .GLB/PBR PIPELINE)</div>
+        <div class="brand-tag" id="lobby-vehicle-tag">THE HIGHLANDS · SAHYADRI SCOUT 4×4</div>
       </div>
       <div class="lobby-top-right interactive">
         <button class="chip-btn" id="btn-replay-intro">▶ INTRO</button>
@@ -638,40 +716,60 @@
     </div>
 
     <div class="lobby-bottom">
-      <div class="glass-bar lobby-controls-card interactive">
-        <div class="ctrl-row" id="lobby-vehicles">
-          <span class="ctrl-label">VEHICLE</span>
+      <div class="lobby-dock interactive">
+        <div class="lobby-tabs">
+          <button class="lobby-tab-btn active" data-lobby-tab="mission">EXPEDITION</button>
+          <button class="lobby-tab-btn" data-lobby-tab="rig">4×4 RIG</button>
+          <button class="lobby-tab-btn" data-lobby-tab="driver">DRIVER</button>
+          <button class="lobby-tab-btn" data-lobby-tab="settings">SETTINGS</button>
         </div>
-        <div class="ctrl-row" id="lobby-missions">
-          <span class="ctrl-label">CONTRACT</span>
-        </div>
-        <div class="mission-desc-line" id="lobby-mission-desc">Full 420m ascent from Basecamp across Timber Bridge to Eagle's Peak Summit (7 Checkpoints · +500 CR).</div>
-        <div class="ctrl-row">
-          <span class="ctrl-label">WEATHER</span>
-          <button class="chip-btn active" data-wx="day">DAY</button>
-          <button class="chip-btn" data-wx="monsoon">MONSOON</button>
-          <button class="chip-btn" data-wx="golden">SUNSET</button>
-          <button class="chip-btn" data-wx="night">NIGHT</button>
-        </div>
-        <div class="ctrl-row">
-          <span class="ctrl-label">GRAPHICS</span>
-          <button class="chip-btn" data-gfx="LOW">LOW</button>
-          <button class="chip-btn" data-gfx="MED">MED</button>
-          <button class="chip-btn active" data-gfx="HIGH">HIGH</button>
-        </div>
-        <div class="ctrl-row" id="lobby-outfits">
-          <span class="ctrl-label">EXPLORER</span>
+
+        <div class="glass-bar lobby-controls-card">
+          <div class="lobby-pane" id="lobby-pane-mission">
+            <div class="ctrl-row" id="lobby-missions">
+              <span class="ctrl-label">EXPEDITION</span>
+            </div>
+            <div class="mission-desc-line" id="lobby-mission-desc">Full 420m ascent from Basecamp across Timber Bridge to Eagle's Peak Summit (7 Checkpoints · +500 CR).</div>
+          </div>
+
+          <div class="lobby-pane hidden" id="lobby-pane-rig">
+            <div class="ctrl-row" id="lobby-vehicles">
+              <span class="ctrl-label">4×4 FLEET</span>
+            </div>
+          </div>
+
+          <div class="lobby-pane hidden" id="lobby-pane-driver">
+            <div class="ctrl-row" id="lobby-outfits">
+              <span class="ctrl-label">GEAR</span>
+            </div>
+          </div>
+
+          <div class="lobby-pane hidden" id="lobby-pane-settings">
+            <div class="ctrl-row">
+              <span class="ctrl-label">WEATHER</span>
+              <button class="chip-btn active" data-wx="day">DAY</button>
+              <button class="chip-btn" data-wx="monsoon">MONSOON</button>
+              <button class="chip-btn" data-wx="golden">SUNSET</button>
+              <button class="chip-btn" data-wx="night">NIGHT</button>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">GRAPHICS</span>
+              <button class="chip-btn" data-gfx="LOW">LOW</button>
+              <button class="chip-btn" data-gfx="MED">MED</button>
+              <button class="chip-btn active" data-gfx="HIGH">HIGH</button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="lobby-cta-stack interactive">
-        <button class="btn-workshop" id="btn-open-workshop">3D WORKSHOP</button>
-        <button class="btn-start" id="btn-start-exp">START EXPEDITION</button>
+        <button class="btn-workshop" id="btn-open-workshop">GARAGE &amp; CUSTOMISE</button>
+        <button class="btn-start" id="btn-start-exp">START DRIVE ▶</button>
       </div>
     </div>
   </div>
 
-  <!-- 2. UNOBSTRUCTED DRIVING HUD -->
+  <!-- 2. DECLUTTERED BGMI DRIVING HUD (INDIAN AUTOMOTIVE CONTROLS + 360° COMPASS!) -->
   <div id="hud-overlay" class="overlay hidden">
     <div class="hud-top">
       <div class="glass-bar hud-mission-box interactive">
@@ -680,38 +778,55 @@
           <span class="hud-timer hidden" id="hud-timer">01:35</span>
         </div>
         <div class="hud-obj-line" id="hud-objective">↑ CHECKPOINT 1/7 · 32 m</div>
-        <div class="hud-surf-line"><span id="hud-surface">FOREST DIRT</span> · <span id="hud-relics">RELICS 0/5</span></div>
+        <div class="hud-surf-line"><span id="hud-surface">FOREST DIRT</span> · <span id="hud-relics">CRATES 0/5</span></div>
       </div>
 
       <div class="hud-top-actions interactive">
         <div class="glass-bar fps-tag" id="hud-fps">60 FPS</div>
-        <button class="chip-btn" id="btn-cam">CAM: <span id="btn-cam-lbl">CHASE</span></button>
-        <button class="chip-btn accent-active" id="btn-pov-picker" title="Multi-Angle POV Selector">POV ▾</button>
-        <button class="chip-btn" id="btn-recover">RECOVER</button>
-        <button class="chip-btn" id="btn-hud-workshop">WORKSHOP</button>
-        <button class="chip-btn" id="btn-hud-lobby">BASECAMP</button>
-        <button class="chip-btn" id="btn-hud-menu">MENU</button>
+        <div class="cam-split">
+          <button class="chip-btn" id="btn-cam" title="Switch Camera View">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span id="btn-cam-lbl">CHASE</span>
+          </button>
+          <button class="chip-btn accent-active" id="btn-pov-picker" title="All Camera Views & Photo Mode">▾</button>
+        </div>
+        <button class="chip-btn" id="btn-recover" title="Reset Vehicle to Trail">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          RESET RIG
+        </button>
+        <button class="chip-btn" id="btn-hud-menu" title="Pause, Garage & Settings">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          MENU
+        </button>
       </div>
     </div>
 
-    <!-- Live Top-Right Tactical Topo Minimap (Tap to Toggle Size!) -->
-    <div id="hud-minimap-wrap" class="glass-bar interactive" title="Tap to Toggle Minimap Zoom">
-      <canvas id="hud-minimap" width="144" height="144"></canvas>
-      <div class="minimap-lbl">TOPO</div>
+    <!-- Top-Center BGMI 360° Bearing Compass Ribbon -->
+    <div id="hud-compass-wrap" class="glass-bar">
+      <canvas id="hud-compass" width="220" height="26"></canvas>
     </div>
 
-    <!-- Collapsible 1-Tap 8-Angle Gameplay POV + Cinematic Photo Mode Selector Bar -->
+    <!-- Live Top-Right Trail Map Radar (Tap to Toggle Zoom!) -->
+    <div id="hud-minimap-wrap" class="glass-bar interactive" title="Tap to Toggle Trail Map Zoom">
+      <canvas id="hud-minimap" width="144" height="144"></canvas>
+      <div class="minimap-lbl">TRAIL MAP</div>
+    </div>
+
+    <!-- Collapsible 1-Tap Camera Views + Cinematic Photo Mode Bar -->
     <div id="pov-drawer" class="glass-bar interactive pov-drawer hidden">
       <button class="chip-btn active" data-pov="tpp">CHASE</button>
       <button class="chip-btn" data-pov="tppFar">WIDE</button>
-      <button class="chip-btn" data-pov="fpp">COCKPIT</button>
+      <button class="chip-btn" data-pov="fpp">DRIVER SEAT</button>
       <button class="chip-btn" data-pov="bonnet">BONNET</button>
       <button class="chip-btn" data-pov="bumper">BUMPER</button>
-      <button class="chip-btn" data-pov="wheel">WHEEL</button>
+      <button class="chip-btn" data-pov="wheel">TYRE CAM</button>
       <button class="chip-btn" data-pov="drone">DRONE</button>
-      <button class="chip-btn" data-pov="orbit">360°</button>
+      <button class="chip-btn" data-pov="orbit">360° FREE</button>
       <button class="chip-btn accent-active" id="btn-open-photo">📷 PHOTO</button>
     </div>
+
+    <!-- Smart Contextual Off-Road Driving Tip -->
+    <div id="hud-smart-tip" class="hidden">TIP: ENGAGE 4×4 LOW OR MUD 18 PSI</div>
 
     <div class="hud-bottom">
       <div class="hud-left-cluster interactive">
@@ -742,15 +857,15 @@
             <div class="bar-track"><div class="bar-fill" id="hud-rpm-fill"></div></div>
           </div>
           <div class="bar-row">
-            <div class="bar-lbl">FUEL</div>
+            <div class="bar-lbl">DIESEL</div>
             <div class="bar-track"><div class="bar-fill fuel" id="hud-fuel-fill" style="width:100%"></div></div>
           </div>
           <div class="bar-row">
-            <div class="bar-lbl">BOOST</div>
+            <div class="bar-lbl">TURBO</div>
             <div class="bar-track"><div class="bar-fill boost" id="hud-boost-fill"></div></div>
           </div>
         </div>
-        <div class="wheel-telem-col" title="4-Wheel Traction & Pitch/Roll Inclinometer">
+        <div class="wheel-telem-col" title="4-Tyre Traction & Slope Inclinometer">
           <div class="wheel-grid">
             <div class="w-dot" id="w-dot-0"></div>
             <div class="w-dot" id="w-dot-1"></div>
@@ -763,19 +878,52 @@
 
       <div class="hud-right-cluster interactive">
         <div class="tactical-strip">
-          <button class="chip-btn accent-active" id="btn-4l">4L</button>
-          <button class="chip-btn accent-active" id="btn-diff">DIFF</button>
-          <button class="chip-btn accent-active" id="btn-psi">34 PSI</button>
-          <button class="chip-btn accent-active" id="btn-winch">WINCH</button>
-          <button class="chip-btn accent-active" id="btn-lights">LIGHTS</button>
-          <button class="chip-btn accent-active" id="btn-wipers">WIPERS</button>
-          <button class="chip-btn accent-active" id="btn-boost">BOOST</button>
-          <button class="chip-btn" id="btn-horn">HORN</button>
+          <button class="chip-btn accent-active" id="btn-4l" title="4×4 Transfer Case (4H Highway / 4L Low Crawler)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 8.5v7M6 12h12"/></svg>
+            <span id="btn-4l-lbl">4×4 HIGH</span>
+          </button>
+          <button class="chip-btn accent-active" id="btn-diff" title="Axle Differential Lock">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M3 12h6M15 12h6M12 3v6M12 15v6"/></svg>
+            DIFF LOCK
+          </button>
+          <button class="chip-btn accent-active" id="btn-psi" title="Tyre Air Pressure (34 PSI Trail / 18 PSI Mud Grip)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><path d="M12 12l4-3"/></svg>
+            <span id="btn-psi-lbl">TYRE 34 PSI</span>
+          </button>
+          <button class="chip-btn accent-active" id="btn-winch" title="Hydraulic Steel Recovery Winch">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 18h16M7 18V9a5 5 0 0 1 10 0v3"/><circle cx="17" cy="14" r="2"/></svg>
+            WINCH
+          </button>
+          <button class="chip-btn accent-active" id="btn-lights" title="Headlights (Off / Low / High + LED Bar)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 6a6 6 0 0 1 0 12h-3V6h3z"/><path d="M3 9h5M3 12h5M3 15h5"/></svg>
+            <span id="btn-lights-lbl">HEADLIGHT</span>
+          </button>
+          <button class="chip-btn accent-active" id="btn-wipers" title="Windshield Wipers">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 17a10 10 0 0 1 16 0"/><path d="M12 17l5-8"/></svg>
+            WIPER
+          </button>
+          <button class="chip-btn accent-active" id="btn-boost" title="Hold for Turbo Overdrive Surge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+            TURBO
+          </button>
+          <button class="chip-btn" id="btn-horn" title="Dual-Tone 4×4 Ghat Horn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11v2h4l6 4V7l-6 4H3z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+            HORN
+          </button>
         </div>
         <div class="pedal-row">
-          <button class="pedal-btn hb" id="ctrl-handbrake">H-BRK</button>
-          <button class="pedal-btn" id="ctrl-brake">BRAKE</button>
-          <button class="pedal-btn gas" id="ctrl-gas">GAS</button>
+          <button class="pedal-btn hb" id="ctrl-handbrake" aria-label="Handbrake">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><path d="M10 15V9h2.5a2 2 0 0 1 0 4H10"/></svg>
+            <span>HANDBRAKE</span>
+          </button>
+          <button class="pedal-btn" id="ctrl-brake" aria-label="Brake and Reverse">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M8 10h8M8 14h8"/></svg>
+            <span id="ctrl-brake-lbl">BRAKE / REV</span>
+          </button>
+          <button class="pedal-btn gas" id="ctrl-gas" aria-label="Accelerator">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M10 7h4M10 11h4M10 15h4"/></svg>
+            <span>ACCEL</span>
+          </button>
         </div>
       </div>
     </div>
@@ -794,26 +942,26 @@
     </div>
   </div>
 
-  <!-- 3. INTERACTIVE 3D AUTOMOTIVE WORKSHOP -->
+  <!-- 3. INTERACTIVE 3D GARAGE & CUSTOMISE -->
   <div id="workshop-overlay" class="overlay hidden">
     <div class="ws-left-bar">
       <div class="glass-bar interactive" style="padding:8px 12px; display:flex; gap:8px; align-items:center;">
         <button class="chip-btn" id="btn-ws-back">◀ BASECAMP</button>
-        <button class="chip-btn active" id="btn-ws-drive">DRIVE RIG ▶</button>
+        <button class="chip-btn active" id="btn-ws-drive">START DRIVE ▶</button>
       </div>
       <div class="glass-bar ws-cam-strip interactive">
         <button class="chip-btn" data-ws-cam="overview">360°</button>
         <button class="chip-btn" data-ws-cam="front">FRONT</button>
-        <button class="chip-btn" data-ws-cam="wheels">WHEELS</button>
+        <button class="chip-btn" data-ws-cam="wheels">TYRES</button>
         <button class="chip-btn" data-ws-cam="suspension">SUSPENSION</button>
         <button class="chip-btn" data-ws-cam="roof">ROOF</button>
-        <button class="chip-btn" data-ws-cam="interior">COCKPIT</button>
+        <button class="chip-btn" data-ws-cam="interior">DRIVER SEAT</button>
       </div>
     </div>
 
     <div class="glass-bar ws-sidebar interactive">
       <div class="ws-header">
-        <div class="ws-title">3D CUSTOM WORKSHOP</div>
+        <div class="ws-title">GARAGE &amp; CUSTOMISE</div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button class="chip-btn" id="btn-ws-reset" style="padding:4px 7px; font-size:9px;">RESET</button>
           <div class="credit-pill" id="ws-credits" style="padding:0;">2,400 CR</div>
@@ -821,9 +969,17 @@
       </div>
 
       <div>
-        <div class="ws-section-lbl">MODERN 4×4 FLEET</div>
+        <div class="ws-section-lbl">4×4 EXPEDITION FLEET</div>
         <div class="ctrl-row" id="ws-vehicles"></div>
         <div class="ws-spec-bar" id="ws-vehicle-specs"></div>
+      </div>
+
+      <div>
+        <div class="ws-section-lbl">INDIAN RTO NUMBER PLATE (LIVE 3D HSRP)</div>
+        <div class="plate-input-row">
+          <input class="plate-input" type="text" id="ws-plate-input" maxlength="14" value="KA 01 EX 4040" placeholder="KA 01 EX 4040" />
+        </div>
+        <div class="ctrl-row" id="ws-plate-presets"></div>
       </div>
 
       <div>
@@ -851,14 +1007,14 @@
       </div>
 
       <div>
-        <div class="ws-section-lbl">STANCE, LIFT &amp; GLASS CUSTOMIZER</div>
+        <div class="ws-section-lbl">STANCE, LIFT &amp; GLASS CUSTOMISER</div>
         <div class="slider-group">
           <div class="slider-row">
             <div class="slider-head"><span>SUSPENSION LIFT</span><strong id="ws-val-lift">+0 cm</strong></div>
             <input class="ws-range" type="range" id="ws-slider-lift" min="0" max="18" step="1" value="0" />
           </div>
           <div class="slider-row">
-            <div class="slider-head"><span>TIRE SIZE</span><strong id="ws-val-tire">100%</strong></div>
+            <div class="slider-head"><span>TYRE SIZE</span><strong id="ws-val-tire">100%</strong></div>
             <input class="ws-range" type="range" id="ws-slider-tire" min="90" max="118" step="1" value="100" />
           </div>
           <div class="slider-row">
@@ -879,12 +1035,12 @@
       </div>
 
       <div>
-        <div class="ws-section-lbl">BEADLOCK RIM FINISH</div>
+        <div class="ws-section-lbl">ALLOY RIM FINISH</div>
         <div class="ctrl-row" id="ws-rims"></div>
       </div>
 
       <div>
-        <div class="ws-section-lbl">3D HARDWARE &amp; PERFORMANCE UPGRADES</div>
+        <div class="ws-section-lbl">3D HARDWARE &amp; OFF-ROAD UPGRADES</div>
         <div class="parts-list" id="ws-parts"></div>
       </div>
     </div>
@@ -895,8 +1051,8 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <div class="modal-title">EXPEDITION MENU</div>
-          <div class="modal-sub">CONTROLS · CONTRACTS · WEATHER · SECTORS</div>
+          <div class="modal-title">PAUSE &amp; SETTINGS</div>
+          <div class="modal-sub">CONTROLS · EXPEDITIONS · WEATHER · SECTORS</div>
         </div>
         <button class="chip-btn active" id="btn-menu-resume">RESUME ▶</button>
       </div>
@@ -904,13 +1060,13 @@
       <div class="modal-section">
         <div class="ws-section-lbl">STEERING CONTROL MODE</div>
         <div class="ctrl-row">
-          <button class="chip-btn active" data-steer-mode="buttons">◀ ▶ BUTTONS</button>
-          <button class="chip-btn" data-steer-mode="wheel">◎ VIRTUAL WHEEL</button>
+          <button class="chip-btn active" data-steer-mode="buttons">◀ ▶ STEERING BUTTONS</button>
+          <button class="chip-btn" data-steer-mode="wheel">◎ STEERING WHEEL</button>
         </div>
       </div>
 
       <div class="modal-section">
-        <div class="ws-section-lbl">SWITCH EXPEDITION CONTRACT</div>
+        <div class="ws-section-lbl">SWITCH EXPEDITION</div>
         <div class="ctrl-row" id="menu-missions"></div>
       </div>
 
@@ -935,7 +1091,7 @@
       </div>
 
       <div class="modal-section">
-        <div class="ws-section-lbl">HIGHLANDS EXTENDED SECTOR JUMP (420 M)</div>
+        <div class="ws-section-lbl">HIGHLANDS TRAIL SECTOR JUMP (420 M)</div>
         <div class="ctrl-row">
           <button class="chip-btn" data-sector="basecamp">BASECAMP</button>
           <button class="chip-btn" data-sector="forest">FOREST</button>
@@ -949,9 +1105,13 @@
       </div>
 
       <div class="modal-actions">
-        <button class="chip-btn" id="btn-menu-restart">RESTART MISSION</button>
-        <button class="chip-btn" id="btn-menu-workshop">3D WORKSHOP</button>
-        <button class="chip-btn" id="btn-menu-lobby">BASECAMP</button>
+        <button class="chip-btn" id="btn-menu-restart">RESTART DRIVE</button>
+        <button class="chip-btn" id="btn-menu-workshop">GARAGE &amp; CUSTOMISE</button>
+        <button class="chip-btn" id="btn-menu-lobby">BASECAMP LOBBY</button>
+      </div>
+
+      <div class="about-box">
+        <strong>ABOUT BUILD:</strong> WebGL 2.0 3D Vertical Slice (Three.js r188 · Shared Unity 6 `.glb` &amp; `1024×1024` PBR Pipeline). Native Android/iOS builds compile via Unity 6.3 LTS URP.
       </div>
     </div>
   </div>
@@ -987,14 +1147,14 @@
       </div>
 
       <div class="modal-actions">
-        <button class="chip-btn active" id="btn-res-next">NEXT CONTRACT ▶</button>
+        <button class="chip-btn active" id="btn-res-next">NEXT EXPEDITION ▶</button>
         <button class="chip-btn" id="btn-res-freeroam">FREE ROAM</button>
         <button class="chip-btn" id="btn-res-replay">REPLAY</button>
-        <button class="chip-btn" id="btn-res-workshop">3D WORKSHOP</button>
+        <button class="chip-btn" id="btn-res-workshop">GARAGE</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./engine3d/main.js?v=20261230e"></script>
+  <script type="module" src="./engine3d/main.js?v=20261230f"></script>
 </body>
 </html>

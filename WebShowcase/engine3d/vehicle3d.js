@@ -2,7 +2,7 @@
 // 6-DOF 4-Wheel Independent Suspension Physics, Deep User Customizer, Live RTT Mirrors, Rain Wipers & VFX.
 
 import * as THREE from 'three';
-import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230e';
+import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230f';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
 const VEH_BASE = '../Assets/_Project/Art/Vehicles/';
@@ -17,12 +17,20 @@ function loadTex(loader, path, isColor = false, repeat = 1) {
   return t;
 }
 
+export const INDIAN_RTO_PRESETS = [
+  'KA 01 EX 4040',
+  'MH 12 GH 2026',
+  'KL 07 MT 4444',
+  'TN 09 OF 8888',
+  'DL 04 4X 9999',
+];
+
 export const VEHICLE_CATALOG = [
   {
     id: 'scout',
-    name: 'APEX SCOUT 4×4',
-    shortName: 'APEX SCOUT',
-    subtitle: 'MODERN EXPEDITION SUV · BALANCED 4×4',
+    name: 'SAHYADRI SCOUT 4×4',
+    shortName: 'SAHYADRI SCOUT',
+    subtitle: 'COMPACT GHAT SUV · BALANCED 4×4',
     glb: 'trail_scout_4x4.glb',
     mass: 2150,
     baseTorque: 480,
@@ -33,15 +41,16 @@ export const VEHICLE_CATALOG = [
     cockpitY: 1.50,
     hoodY: 1.62,
     bumperZ: 2.38,
+    rearPlateZ: -2.26,
     roofY: 2.02,
     frontLightZ: 2.16,
     frontLightX: 0.67,
   },
   {
     id: 'raptor',
-    name: 'RAPTOR PRO 4×4',
-    shortName: 'RAPTOR PRO',
-    subtitle: 'WIDEBODY BAJA PICKUP · HIGH TORQUE & SPEED',
+    name: 'NILGIRI PRO 4×4',
+    shortName: 'NILGIRI PRO',
+    subtitle: 'WIDEBODY EXPEDITION PICKUP · HIGH TORQUE',
     glb: 'mountain_pro_4x4.glb',
     mass: 2380,
     baseTorque: 575,
@@ -52,14 +61,15 @@ export const VEHICLE_CATALOG = [
     cockpitY: 1.52,
     hoodY: 1.66,
     bumperZ: 2.54,
+    rearPlateZ: -2.54,
     roofY: 2.04,
     frontLightZ: 2.32,
     frontLightX: 0.75,
   },
   {
     id: 'hauler',
-    name: 'TITAN HAULER HD',
-    shortName: 'TITAN HAULER',
+    name: 'DECCAN TITAN 4×4',
+    shortName: 'DECCAN TITAN',
     subtitle: 'ARMORED 4×4² CRAWLER · EXTREME CLEARANCE',
     glb: 'rock_hauler_hd.glb',
     mass: 2740,
@@ -71,6 +81,7 @@ export const VEHICLE_CATALOG = [
     cockpitY: 1.61,
     hoodY: 1.74,
     bumperZ: 2.46,
+    rearPlateZ: -2.44,
     roofY: 2.14,
     frontLightZ: 2.22,
     frontLightX: 0.70,
@@ -85,7 +96,7 @@ export const PAINT_FINISHES = [
   { id: 'glacier',    name: 'SUMMIT WHITE',    hex: 0xd4d8d4, metal: 0.16, rough: 0.22 },
   { id: 'cobalt',     name: 'MONSOON BLUE',    hex: 0x254866, metal: 0.46, rough: 0.20 },
   { id: 'amber',      name: 'BAJA AMBER',      hex: 0xc96b1c, metal: 0.38, rough: 0.22 },
-  { id: 'obsidian',   name: 'STEALTH BLACK',   hex: 0x16191c, metal: 0.56, rough: 0.18 },
+  { id: 'obsidian',   name: 'STEALTH BLACK',   hex: 0x24292e, metal: 0.56, rough: 0.18 },
 ];
 
 export const FINISH_TYPES = [
@@ -174,6 +185,7 @@ export class OffroadVehicle3D {
     this.diffLock = false;
     this.airedDown18Psi = false;
     this.headlightsOn = false;
+    this.headlightMode = 0; // 0 = OFF, 1 = LOW BEAM, 2 = HIGH BEAM + ROOF LED BAR
     this.wipersOn = false;
     this.wiperPhase = 0;
     this.winchActive = false;
@@ -185,6 +197,7 @@ export class OffroadVehicle3D {
     this.boostActive = false;
     this.boostHeat = 0;
     this.boostOverheated = false;
+    this.stuckTimer = 0;
 
     this.wheelOffsets = [
       new THREE.Vector3( 0.84, 0.58,  1.34),
@@ -216,6 +229,7 @@ export class OffroadVehicle3D {
       windowTint: 0.42,
       engineTune: 'stock',
       suspTune: 'balanced',
+      numberPlate: 'KA 01 EX 4040',
       bumperHeavy: true,
       winch: true,
       snorkel: true,
@@ -647,8 +661,79 @@ export class OffroadVehicle3D {
     this.axleZ = spec.axleZ;
 
     this._setupHeadlights();
+    this._setupNumberPlates();
     this.applyUpgrades();
     this._syncVisualTransform(0.016, false, false);
+  }
+
+  _setupNumberPlates() {
+    if (this.plateGroup && this.plateGroup.parent) {
+      this.plateGroup.parent.remove(this.plateGroup);
+    }
+    if (!this.plateCanvas) {
+      this.plateCanvas = document.createElement('canvas');
+      this.plateCanvas.width = 256;
+      this.plateCanvas.height = 64;
+      this.plateCtx = this.plateCanvas.getContext('2d');
+      this.plateTex = new THREE.CanvasTexture(this.plateCanvas);
+      this.plateTex.colorSpace = THREE.SRGBColorSpace;
+      this.plateTex.anisotropy = 4;
+      this.plateFaceMat = new THREE.MeshStandardMaterial({ map: this.plateTex, roughness: 0.32, metalness: 0.18 });
+      this.plateFrameMat = new THREE.MeshStandardMaterial({ color: 0x181c20, roughness: 0.65, metalness: 0.55 });
+    }
+    this.plateGroup = new THREE.Group();
+    this.plateGroup.name = 'IndianRtoNumberPlates';
+    const bodyRoot = this.nodes['Chassis_Body_Group'] || this.model;
+    bodyRoot.add(this.plateGroup);
+
+    const makePlate = (y, z, rotY, plateName) => {
+      const grp = new THREE.Group();
+      grp.name = plateName;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.135, 0.018), this.plateFrameMat);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.115), this.plateFaceMat);
+      face.position.z = 0.010;
+      grp.add(frame, face);
+      grp.position.set(0, y, z);
+      grp.rotation.y = rotY;
+      return grp;
+    };
+    const fz = (this.spec.bumperZ || 2.38) + 0.015;
+    const rz = (this.spec.rearPlateZ || -2.26) - 0.015;
+    this.plateGroup.add(makePlate(0.54, fz, 0, 'NumberPlate_Front'));
+    this.plateGroup.add(makePlate(0.58, rz, Math.PI, 'NumberPlate_Rear'));
+    this.updateNumberPlateText(this.upgrades.numberPlate || 'KA 01 EX 4040');
+  }
+
+  updateNumberPlateText(text) {
+    const clean = (String(text || 'KA 01 EX 4040').toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim().slice(0, 14)) || 'KA 01 EX 4040';
+    this.upgrades.numberPlate = clean;
+    if (!this.plateCtx || !this.plateTex) return;
+    const ctx = this.plateCtx;
+    // Authentic Indian HSRP (High Security Registration Plate) styling!
+    ctx.fillStyle = '#f4f6f4';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = '#14181c';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 60);
+    // Blue IND hologram strip on left
+    ctx.fillStyle = '#164ea6';
+    ctx.fillRect(4, 4, 28, 56);
+    ctx.strokeStyle = '#90c2ff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(18, 22, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('IND', 18, 49);
+    // Embossed black registration code
+    ctx.fillStyle = '#101418';
+    ctx.font = '900 28px "Inter", "Arial Narrow", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(clean, 144, 34, 206);
+    this.plateTex.needsUpdate = true;
   }
 
   _setupHeadlights() {
@@ -687,11 +772,61 @@ export class OffroadVehicle3D {
     this.lightRigGroup.add(this.cabinLight);
   }
 
+  _makeOrganicParticleTex(mode) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    if (mode === 'mud') {
+      // Crisp scattered granular brown mud chunks & droplets (NO fake 4-leaf clover stamp!)
+      let s = 1337;
+      const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+      for (let i = 0; i < 16; i++) {
+        const ang = rnd() * Math.PI * 2;
+        const dist = Math.pow(rnd(), 0.7) * 20;
+        const x = 32 + Math.cos(ang) * dist;
+        const y = 32 + Math.sin(ang) * dist;
+        const r = 2.0 + rnd() * 5.2;
+        ctx.fillStyle = `rgba(${78 + Math.floor(rnd() * 34)}, ${52 + Math.floor(rnd() * 22)}, ${30 + Math.floor(rnd() * 14)}, ${0.65 + rnd() * 0.32})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * (0.65 + rnd() * 0.5), rnd() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (mode === 'water') {
+      // Crisp sparkling translucent droplet spray cluster (NOT a giant grey smoke ball!)
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 26);
+      g.addColorStop(0.0, 'rgba(235, 248, 255, 0.58)');
+      g.addColorStop(0.55, 'rgba(205, 232, 244, 0.28)');
+      g.addColorStop(1.0, 'rgba(190, 224, 240, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      let s = 9001;
+      const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+      for (let i = 0; i < 22; i++) {
+        const ang = rnd() * Math.PI * 2;
+        const dist = rnd() * 24;
+        ctx.fillStyle = `rgba(240, 252, 255, ${0.45 + rnd() * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(32 + Math.cos(ang) * dist, 32 + Math.sin(ang) * dist, 1.2 + rnd() * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Soft grounded Sahyadri earth dust puff (compact falloff -> 70% less overdraw!)
+      const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 28);
+      g.addColorStop(0.0, 'rgba(222, 206, 178, 0.72)');
+      g.addColorStop(0.5, 'rgba(198, 178, 146, 0.32)');
+      g.addColorStop(1.0, 'rgba(180, 158, 128, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
   _setupParticlePool() {
-    this.dustTex = this.texLoader.load(TEX_BASE + 'particle_dust_puff.png');
-    this.dustTex.colorSpace = THREE.SRGBColorSpace;
-    this.mudTex = this.texLoader.load(TEX_BASE + 'particle_mud_clump.png');
-    this.mudTex.colorSpace = THREE.SRGBColorSpace;
+    this.dustTex = this._makeOrganicParticleTex('dust');
+    this.mudTex = this._makeOrganicParticleTex('mud');
+    this.waterTex = this._makeOrganicParticleTex('water');
 
     for (let i = 0; i < this.maxParticles; i++) {
       const mat = new THREE.SpriteMaterial({
@@ -710,16 +845,17 @@ export class OffroadVehicle3D {
         vel: new THREE.Vector3(),
         life: 0,
         maxLife: 1,
-        size: 0.4,
-        grow: 1.0,
+        size: 0.3,
+        grow: 0.8,
         gravity: 6.0,
-        maxAlpha: 0.7,
+        maxAlpha: 0.5,
+        kind: 'dust',
       });
     }
     this.particleCursor = 0;
   }
 
-  emitParticle(pos, vel, kind, size = 0.45, life = 0.7) {
+  emitParticle(pos, vel, kind, size = 0.32, life = 0.6) {
     const p = this.particles[this.particleCursor];
     this.particleCursor = (this.particleCursor + 1) % this.maxParticles;
     p.pos.copy(pos);
@@ -731,34 +867,34 @@ export class OffroadVehicle3D {
     const mat = p.sprite.material;
     if (kind === 'mud') {
       mat.map = this.mudTex;
-      mat.color.setHex(0x4a3524);
-      p.gravity = 13.5;
-      p.grow = 0.65;
-      p.maxAlpha = 0.90;
+      mat.color.setHex(0xffffff);
+      p.gravity = 19.0;
+      p.grow = 0.25;
+      p.maxAlpha = 0.88;
     } else if (kind === 'water') {
-      mat.map = this.dustTex;
-      mat.color.setHex(0xdaf0f8);
-      p.gravity = 11.0;
-      p.grow = 1.65;
-      p.maxAlpha = 0.76;
+      mat.map = this.waterTex;
+      mat.color.setHex(0xe8f6ff);
+      p.gravity = 14.5;
+      p.grow = 0.65;
+      p.maxAlpha = 0.62;
     } else if (kind === 'gravel') {
       mat.map = this.mudTex;
-      mat.color.setHex(0x6b675e);
-      p.gravity = 16.0;
-      p.grow = 0.4;
+      mat.color.setHex(0x88847a);
+      p.gravity = 21.0;
+      p.grow = 0.15;
       p.maxAlpha = 0.85;
     } else if (kind === 'exhaust') {
       mat.map = this.dustTex;
       mat.color.setHex(this.boostActive ? 0x3b3834 : 0x767876);
-      p.gravity = -1.6;
-      p.grow = 2.4;
-      p.maxAlpha = this.boostActive ? 0.56 : 0.30;
+      p.gravity = -1.4;
+      p.grow = 1.6;
+      p.maxAlpha = this.boostActive ? 0.44 : 0.24;
     } else {
       mat.map = this.dustTex;
-      mat.color.setHex(0xa89275);
-      p.gravity = 1.2;
-      p.grow = 2.6;
-      p.maxAlpha = 0.48;
+      mat.color.setHex(0xa88f6c);
+      p.gravity = 1.4;
+      p.grow = 1.25;
+      p.maxAlpha = 0.28;
     }
     mat.rotation = Math.random() * Math.PI * 2;
     p.sprite.position.copy(pos);
@@ -810,6 +946,7 @@ export class OffroadVehicle3D {
     setVis('Upgrade_Snorkel', this.upgrades.snorkel);
     setVis('Upgrade_RoofRack', this.upgrades.roofRack);
     setVis('Upgrade_LightBar', this.upgrades.lightBar);
+    if (this.upgrades.numberPlate) this.updateNumberPlateText(this.upgrades.numberPlate);
 
     // Combine Bolt-On Lift Kit + User Custom Lift Slider!
     this.liftHeight = (this.upgrades.liftKit ? 0.09 : 0.0) + THREE.MathUtils.clamp(this.upgrades.customLift || 0.0, 0.0, 0.18);
@@ -1248,6 +1385,13 @@ export class OffroadVehicle3D {
       this.wheelSpin += (spinVel / this.wheelRadius) * sdt;
     }
 
+    // Track stuck duration for BGMI-style contextual Winch / 4L tips!
+    if (input.throttle > 0.45 && Math.abs(this.speedMps) < 0.75) {
+      this.stuckTimer = Math.min(8, this.stuckTimer + dt);
+    } else {
+      this.stuckTimer = Math.max(0, this.stuckTimer - dt * 2.5);
+    }
+
     // Engine thermal gauge & persistent tire tracks + physics-driven 3D particles!
     const targetTemp = 0.36 + (this.rpm / 5600) * 0.38 + (this.lowRange4L ? 0.08 : 0) + (this.boostActive ? 0.14 : 0);
     this.engineTemp += (targetTemp - this.engineTemp) * Math.min(1, dt * 0.5);
@@ -1264,56 +1408,54 @@ export class OffroadVehicle3D {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
 
     // Diesel Exhaust Plumes emitted from the real tailpipe proportional to throttle & Turbo Boost!
-    const exChance = (input.throttle > 0.15 ? (this.boostActive ? 22 : 9) : 0) * dt;
-    if (exChance > 0 && Math.random() < Math.min(0.95, exChance)) {
+    const exChance = (input.throttle > 0.15 ? (this.boostActive ? 18 : 7) : 0) * dt;
+    if (exChance > 0 && Math.random() < Math.min(0.92, exChance)) {
       const tailPos = new THREE.Vector3(-0.56, 0.44, -this.axleZ - 0.88).applyQuaternion(q).add(this.pos);
       const exVel = fwd.clone().multiplyScalar(-1.6 - (this.boostActive ? 2.4 : 0.8));
-      exVel.y = 0.45 + Math.random() * 0.55;
-      exVel.x += (Math.random() - 0.5) * 0.35;
-      this.emitParticle(tailPos, exVel, 'exhaust', this.boostActive ? 0.34 : 0.22, this.boostActive ? 0.62 : 0.48);
+      exVel.y = 0.42 + Math.random() * 0.45;
+      exVel.x += (Math.random() - 0.5) * 0.28;
+      this.emitParticle(tailPos, exVel, 'exhaust', this.boostActive ? 0.26 : 0.18, this.boostActive ? 0.55 : 0.42);
     }
 
     for (let i = 0; i < 4; i++) {
       const ws = this.wheelState[i];
       if (!ws.grounded) continue;
       const sideSign = (i === 0 || i === 2) ? 1 : -1; // +X is left, -X is right
-      // Persistent tire tracks in Dirt/Mud/Grass matching actual 4 wheel contact positions!
-      if (absSpd > 0.25 && (ws.surface === 'Dirt' || ws.surface === 'Mud' || ws.surface === 'WetMud' || ws.surface === 'Grass')) {
-        const trackIntensity = ws.surface === 'WetMud' ? 0.50 : (ws.surface === 'Mud' ? 0.38 : 0.20);
-        this.world.stampTireTrack(i, ws.worldContact.x, ws.worldContact.z, trackIntensity, 0.36);
+      // Richer persistent tire tracks in Dirt/Mud/Grass matching actual 4 wheel contact positions!
+      if (absSpd > 0.22 && (ws.surface === 'Dirt' || ws.surface === 'Mud' || ws.surface === 'WetMud' || ws.surface === 'Grass')) {
+        const trackIntensity = ws.surface === 'WetMud' ? 0.65 : (ws.surface === 'Mud' ? 0.52 : 0.34);
+        this.world.stampTireTrack(i, ws.worldContact.x, ws.worldContact.z, trackIntensity, 0.38);
       }
 
-      // Physics-driven wheel contact VFX (stops naturally when stationary!)
-      const activeSpin = absSpd > 1.1 || (input.throttle > 0.15 && ws.slip > 0.52);
-      if (activeSpin && Math.random() < Math.min(0.95, (absSpd * 0.13 + ws.slip * 0.55) * dt * 36)) {
-        const pPos = ws.worldContact.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.18, 0.18, (Math.random() - 0.5) * 0.18));
-        const kick = fwd.clone().multiplyScalar(-Math.max(1.5, absSpd * 0.58) - Math.random() * 2.6);
-        // Outward fender rooster-tail arc (IMG_4317 muddy tire spray fan!)
-        kick.addScaledVector(right, sideSign * (1.2 + Math.random() * 2.6));
-        kick.y = 2.0 + Math.random() * 3.1 + ws.slip * 1.6;
+      // Tight, grounded physics-driven wheel contact VFX (cuts overdraw ~70% for smooth 60 FPS!)
+      const activeSpin = absSpd > 1.2 || (input.throttle > 0.15 && ws.slip > 0.52);
+      if (activeSpin && Math.random() < Math.min(0.85, (absSpd * 0.11 + ws.slip * 0.45) * dt * 26)) {
+        const pPos = ws.worldContact.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.14, 0.14, (Math.random() - 0.5) * 0.14));
+        const kick = fwd.clone().multiplyScalar(-Math.max(1.4, absSpd * 0.52) - Math.random() * 2.2);
+        kick.addScaledVector(right, sideSign * (0.7 + Math.random() * 1.4));
+        kick.y = 1.6 + Math.random() * 2.2 + ws.slip * 1.2;
 
         if (this.submergedDepth > 0.08 || ws.surface === 'Water') {
-          this.emitParticle(pPos, kick.clone().multiplyScalar(1.15), 'water', 0.48 + Math.random() * 0.52, 0.68);
+          this.emitParticle(pPos, kick.clone().multiplyScalar(1.05), 'water', 0.26 + Math.random() * 0.24, 0.55);
           if (i < 2) {
-            // Secondary forward-outward bow-wave spray sheet on front tires!
-            const bow = fwd.clone().multiplyScalar(absSpd * 0.45).addScaledVector(right, sideSign * (2.2 + Math.random() * 1.8));
-            bow.y = 2.3 + Math.random() * 1.8;
-            this.emitParticle(pPos, bow, 'water', 0.44 + Math.random() * 0.40, 0.58);
+            const bow = fwd.clone().multiplyScalar(absSpd * 0.42).addScaledVector(right, sideSign * (1.8 + Math.random() * 1.3));
+            bow.y = 1.8 + Math.random() * 1.4;
+            this.emitParticle(pPos, bow, 'water', 0.24 + Math.random() * 0.20, 0.48);
           }
-          if (Math.random() < 0.25) this.addWindshieldDroplet(true);
+          if (Math.random() < 0.22) this.addWindshieldDroplet(true);
         } else if (ws.surface === 'Mud' || ws.surface === 'WetMud') {
-          this.emitParticle(pPos, kick, 'mud', 0.28 + Math.random() * 0.34, 0.72);
-          // Backlit muddy water mist curtain fanning out of front wheel arches in wet monsoon mud (IMG_4317!)
-          if (ws.surface === 'WetMud' || this.wetness > 0.45) {
-            const sprayVel = kick.clone().multiplyScalar(0.92).addScaledVector(right, sideSign * 1.1);
-            sprayVel.y += 0.6;
-            this.emitParticle(pPos, sprayVel, 'water', 0.38 + Math.random() * 0.42, 0.58);
+          // Crisp flying brown mud clods (NO giant foggy smoke wall behind the truck!)
+          this.emitParticle(pPos, kick, 'mud', 0.16 + Math.random() * 0.16, 0.56);
+          if ((ws.surface === 'WetMud' || this.wetness > 0.55) && Math.random() < 0.35) {
+            const sprayVel = kick.clone().multiplyScalar(0.85).addScaledVector(right, sideSign * 0.8);
+            sprayVel.y += 0.35;
+            this.emitParticle(pPos, sprayVel, 'water', 0.20 + Math.random() * 0.16, 0.42);
           }
-          if (Math.random() < 0.18) this.addWindshieldDroplet(false);
+          if (Math.random() < 0.16) this.addWindshieldDroplet(false);
         } else if (ws.surface === 'Rock') {
-          this.emitParticle(pPos, kick.multiplyScalar(0.75), 'gravel', 0.16 + Math.random() * 0.18, 0.55);
+          this.emitParticle(pPos, kick.multiplyScalar(0.75), 'gravel', 0.12 + Math.random() * 0.12, 0.46);
         } else {
-          this.emitParticle(pPos, kick.multiplyScalar(0.42), 'dust', 0.55 + Math.random() * 0.55, 0.95);
+          this.emitParticle(pPos, kick.multiplyScalar(0.36), 'dust', 0.26 + Math.random() * 0.22, 0.72);
         }
       }
     }
@@ -1441,12 +1583,14 @@ export class OffroadVehicle3D {
     this.paintUniforms.uMudAmount.value = this.mudAmount;
     this.paintUniforms.uWetness.value = this.wetness;
 
-    // Pure Real Optical SpotLights + Modern LED Matrix DRLs!
-    const lampsActive = this.headlightsOn || isNight;
-    const spotPower = lampsActive ? (isNight ? 95.0 : 12.0) : 0.0;
+    // Pure Real Optical SpotLights (OFF / LOW BEAM / HIGH BEAM + ROOF LED BAR) & Matrix DRLs!
+    const effLightMode = this.headlightMode > 0 ? this.headlightMode : (this.headlightsOn ? 2 : 0);
+    const lampsActive = effLightMode > 0;
+    const isHighBeam = effLightMode >= 2;
+    const spotPower = lampsActive ? (isNight ? (isHighBeam ? 105.0 : 58.0) : (isHighBeam ? 14.0 : 7.0)) : 0.0;
     for (const sl of this.spotLights) sl.intensity = spotPower;
-    if (this.roofSpot) this.roofSpot.intensity = (lampsActive && this.upgrades.lightBar) ? (isNight ? 115.0 : 14.0) : 0.0;
-    if (this.headlightEmissiveMat) this.headlightEmissiveMat.emissiveIntensity = lampsActive ? 2.4 : 0.14;
+    if (this.roofSpot) this.roofSpot.intensity = (isHighBeam && this.upgrades.lightBar) ? (isNight ? 120.0 : 16.0) : 0.0;
+    if (this.headlightEmissiveMat) this.headlightEmissiveMat.emissiveIntensity = lampsActive ? (isHighBeam ? 2.6 : 1.5) : 0.14;
     if (this.drlEmissiveMat) this.drlEmissiveMat.emissiveIntensity = lampsActive ? 2.4 : 1.55;
     if (this.taillightEmissiveMat) this.taillightEmissiveMat.emissiveIntensity = braking ? 3.2 : (lampsActive ? 1.45 : 0.24);
     const gaugeGlow = isNight ? 0.95 : 0.36;

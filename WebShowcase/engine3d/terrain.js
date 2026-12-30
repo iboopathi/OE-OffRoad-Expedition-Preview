@@ -536,13 +536,13 @@ export class HighlandsWorld {
             (vWorldPos.x - uWorldBounds.x) / (uWorldBounds.y - uWorldBounds.x),
             (vWorldPos.z - uWorldBounds.z) / (uWorldBounds.w - uWorldBounds.z)
           );
-          float trackMask = texture2D(uTrackMap, tUV).r * clamp(w.x + w.y * 1.35 + w.w * 0.5, 0.0, 1.0);
-          surfCol *= mix(1.0, 0.42, trackMask * 0.88);
+          float trackMask = texture2D(uTrackMap, tUV).r * clamp(w.x * 1.15 + w.y * 1.45 + w.w * 0.65, 0.0, 1.0);
+          surfCol *= mix(1.0, 0.30, clamp(trackMask * 1.15, 0.0, 0.92));
 
           // Waterline wet bank darkening near river surface (y ~ 1.62m) + Monsoon rain darkening
           float bankWet = smoothstep(2.65, 1.66, vWorldPos.y) * smoothstep(94.0, 105.0, vWorldPos.z) * (1.0 - smoothstep(134.0, 146.0, vWorldPos.z));
-          float totalWet = clamp(uRainWetness * 0.68 + w.y * 0.58 + bankWet * 0.85 + trackMask * 0.42, 0.0, 1.0);
-          surfCol *= mix(1.0, 0.58, totalWet * 0.58);
+          float totalWet = clamp(uRainWetness * 0.72 + w.y * 0.62 + bankWet * 0.85 + trackMask * 0.58, 0.0, 1.0);
+          surfCol *= mix(1.0, 0.56, totalWet * 0.58);
 
           diffuseColor.rgb *= surfCol;
         `)
@@ -555,9 +555,9 @@ export class HighlandsWorld {
           vec4 rw = vSplat / max(0.001, vSplat.x + vSplat.y + vSplat.z + vSplat.w);
           float slopeR = smoothstep(0.84, 0.56, vWorldNrm.y);
           float baseRgh = mix(rDirt * rw.x + rMud * rw.y + rRock * rw.z + 0.88 * rw.w, rRock, slopeR);
-          float puddleNoise = smoothstep(0.72, 0.88, terrainNoise(vWorldPos.xz * 0.34));
-          float wetRgh = mix(baseRgh, 0.44, clamp(uRainWetness * puddleNoise * 0.65 + rw.y * 0.42, 0.0, 0.70));
-          roughnessFactor = clamp(wetRgh, 0.42, 0.96);
+          float puddleNoise = smoothstep(0.66, 0.84, terrainNoise(vWorldPos.xz * 0.34));
+          float wetRgh = mix(baseRgh, 0.26, clamp(uRainWetness * puddleNoise * 0.78 + rw.y * 0.45, 0.0, 0.80));
+          roughnessFactor = clamp(wetRgh, 0.26, 0.96);
         `)
         .replace('#include <normal_fragment_maps>', `
           vec2 nUv = vWorldPos.xz * 0.25;
@@ -886,7 +886,7 @@ export class HighlandsWorld {
       const wx = trailCenterX(z) + lat;
       if (Math.hypot(wx - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER) < 16.0) continue;
       const sc = 0.65 + rnd() * 0.85;
-      const wy = baseTerrainHeight(wx, z) - 2.4 * sc;
+      const wy = baseTerrainHeight(wx, z) - 3.35 * sc;
       dummy.position.set(wx, wy, z);
       dummy.rotation.set((rnd() - 0.5) * 0.10, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.10);
       dummy.scale.set(sc * (0.9 + rnd() * 0.35), sc * (0.78 + rnd() * 0.45), sc * (0.9 + rnd() * 0.35));
@@ -919,7 +919,8 @@ export class HighlandsWorld {
     addInstRock(cliffAGeo, cliffAMats, 'InstancedCanyonCliffsA', true);
     addInstRock(cliffBGeo, cliffBMats, 'InstancedCanyonCliffsB', true);
 
-    // 3. Grounded Riverbed & Trail-Shoulder Rock Cobbles across the full 320m route!
+    // 3. Grounded Riverbed & Trail-Shoulder Rock Cobbles across the full 320m route (clear of Supply Crates!)
+    const crateClearSpots = [[18, -6.8], [54, 4.5], [124, -5.4], [194, 5.8], [313, -5.4]];
     const cobbleMats = [];
     for (let i = 0; i < 110; i++) {
       const inRiver = i < 42;
@@ -930,9 +931,10 @@ export class HighlandsWorld {
         ? (side * (2.6 + rnd() * 8.5))
         : (side * (4.1 + rnd() * 4.0));
       const wx = trailCenterX(z) + lat;
+      if (crateClearSpots.some(([cz, cl]) => Math.hypot(wx - (trailCenterX(cz) + cl), z - cz) < 4.8)) continue;
       const wy = baseTerrainHeight(wx, z);
       const s = 0.32 + rnd() * 0.72;
-      dummy.position.set(wx, wy - 0.30 * s, z);
+      dummy.position.set(wx, wy - 0.36 * s, z);
       dummy.rotation.set((rnd() - 0.5) * 0.25, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.25);
       dummy.scale.set(s * (0.9 + rnd() * 0.45), s * (0.50 + rnd() * 0.38), s * (0.9 + rnd() * 0.45));
       dummy.updateMatrix();
@@ -975,24 +977,53 @@ export class HighlandsWorld {
       this.group.add(snagInst);
     }
 
-    // 5. Highlands Basecamp Tent, Gear Crate, Fuel Jerrycans & Warm Camp Lantern!
+    // 5. Highlands Basecamp Tent (upgraded with dark-forest waterproof rainfly, guy-ropes & interior lantern!)
     const campGltf = await this.gltfLoader.loadAsync('../Assets/_Project/Art/Environment/basecamp_props.glb');
     const camp = campGltf.scene;
     camp.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
+        if (o.material) {
+          o.material = o.material.clone();
+          o.material.roughness = Math.max(0.78, o.material.roughness || 0.8);
+          if (o.material.color && o.material.color.getHex() > 0x707050) {
+            o.material.color.multiplyScalar(0.62); // Rich weathered expedition canvas instead of bright pale plastic!
+          }
+        }
       }
     });
-    const campX = trailCenterX(0) - 4.9;
-    const campZ = 2.4;
-    camp.position.set(campX, baseTerrainHeight(campX, campZ), campZ);
+    const campX = trailCenterX(0) - 5.2;
+    const campZ = 2.6;
+    const campY = baseTerrainHeight(campX, campZ);
+    camp.position.set(campX, campY, campZ);
     camp.rotation.y = 0.52;
+    // Add over-ridge waterproof dark-olive rainfly canopy + corner guy-ropes + interior warm lantern!
+    const flyMat = new THREE.MeshStandardMaterial({ color: 0x263828, roughness: 0.72, metalness: 0.08, side: THREE.DoubleSide });
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc29248, roughness: 0.85 });
+    const fly = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.52, 3.35, 14, 1, true, -Math.PI * 0.44, Math.PI * 0.88), flyMat);
+    fly.rotation.z = Math.PI / 2;
+    fly.rotation.y = Math.PI / 2;
+    fly.position.set(0, 0.24, 0);
+    fly.castShadow = true;
+    camp.add(fly);
+    for (const [gx, gz] of [[-1.65, -1.4], [1.65, -1.4], [-1.65, 1.4], [1.65, 1.4]]) {
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.55, 4), ropeMat);
+      rope.position.set(gx * 0.86, 0.52, gz * 0.92);
+      rope.rotation.z = gx > 0 ? 0.52 : -0.52;
+      camp.add(rope);
+    }
+    const lanternGlobe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd27c })
+    );
+    lanternGlobe.position.set(0, 1.18, 0.25);
+    camp.add(lanternGlobe);
     this.group.add(camp);
     this.solidColliders.push({ x: campX, z: campZ, r: 1.75, kind: 'camp' });
 
-    const campLight = new THREE.PointLight(0xffb45c, 1.4, 12, 1.8);
-    campLight.position.set(campX + 2.3, baseTerrainHeight(campX, campZ) + 1.15, campZ + 0.9);
+    const campLight = new THREE.PointLight(0xffb45c, 1.6, 12, 1.8);
+    campLight.position.set(campX + 1.4, campY + 1.15, campZ + 0.8);
     this.group.add(campLight);
     this.campLight = campLight;
   }
@@ -1082,35 +1113,101 @@ export class HighlandsWorld {
     this.group.add(shedGrp);
     this.solidColliders.push({ x: shX, z: shZ, r: 2.3, kind: 'camp' });
 
-    // Stone-ringed glowing Expedition Campfire beside Basecamp tent
-    const cfX = trailCenterX(0) - 2.9;
-    const cfZ = 5.4;
+    // Stone-ringed Animated Expedition Campfire beside Basecamp & Explorer (visible in Lobby hero frame!)
+    const cfX = trailCenterX(0) + 3.55;
+    const cfZ = 2.15;
     const cfY = baseTerrainHeight(cfX, cfZ);
     const cfGrp = new THREE.Group();
     cfGrp.name = 'BasecampCampfire';
     cfGrp.position.set(cfX, cfY, cfZ);
-    for (let i = 0; i < 9; i++) {
-      const ang = (i / 9) * Math.PI * 2;
-      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), concreteMat);
-      st.position.set(Math.cos(ang) * 0.62, 0.10, Math.sin(ang) * 0.62);
-      st.scale.set(1.2, 0.65, 1.0);
+    const charMat = new THREE.MeshStandardMaterial({ color: 0x171412, roughness: 0.98 });
+    const ashPit = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.06, 12), charMat);
+    ashPit.position.y = 0.02;
+    cfGrp.add(ashPit);
+    const ringRockMat = new THREE.MeshStandardMaterial({ color: 0x4b4946, roughness: 0.94, metalness: 0.04 });
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2 + (i % 2) * 0.08;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17 + (i % 3) * 0.025, 0), ringRockMat);
+      st.position.set(Math.cos(ang) * 0.62, 0.08, Math.sin(ang) * 0.62);
+      st.rotation.set(i * 0.7, ang, i * 0.4);
+      st.scale.set(1.25, 0.58, 0.95);
       cfGrp.add(st);
     }
-    for (let i = 0; i < 4; i++) {
-      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.95, 6), darkTimber);
-      lg.position.set(0, 0.14, 0);
-      lg.rotation.set(0.95, i * 0.78, 0.35);
+    for (let i = 0; i < 5; i++) {
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.88, 6), charMat);
+      lg.position.set(Math.cos(i * 1.25) * 0.10, 0.14, Math.sin(i * 1.25) * 0.10);
+      lg.rotation.set(0.85, i * 1.25, 0.25);
       cfGrp.add(lg);
     }
-    const ember = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xff7a22, emissive: 0xff5a12, emissiveIntensity: 2.4, roughness: 0.4 })
+    const coals = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.38, 0.09, 10),
+      new THREE.MeshStandardMaterial({ color: 0x6a1c08, emissive: 0xff460c, emissiveIntensity: 1.9, roughness: 0.7 })
     );
-    ember.scale.set(1.3, 0.55, 1.3);
-    ember.position.y = 0.12;
-    cfGrp.add(ember);
-    this.campfireLight = new THREE.PointLight(0xff8a32, 2.2, 11, 1.8);
-    this.campfireLight.position.set(0, 0.65, 0);
+    coals.position.y = 0.06;
+    cfGrp.add(coals);
+
+    // Procedural translucent flame sprite texture (zero flat yellow discs!)
+    const fCan = document.createElement('canvas');
+    fCan.width = 64; fCan.height = 96;
+    const fCtx = fCan.getContext('2d');
+    const fg = fCtx.createRadialGradient(32, 70, 4, 32, 56, 34);
+    fg.addColorStop(0.0, 'rgba(255, 252, 210, 0.95)');
+    fg.addColorStop(0.35, 'rgba(255, 165, 42, 0.85)');
+    fg.addColorStop(0.72, 'rgba(225, 62, 12, 0.42)');
+    fg.addColorStop(1.0, 'rgba(180, 20, 0, 0)');
+    fCtx.fillStyle = fg;
+    fCtx.beginPath();
+    fCtx.moveTo(32, 6);
+    fCtx.quadraticCurveTo(56, 48, 48, 86);
+    fCtx.quadraticCurveTo(32, 96, 16, 86);
+    fCtx.quadraticCurveTo(8, 48, 32, 6);
+    fCtx.fill();
+    const flameTex = new THREE.CanvasTexture(fCan);
+    flameTex.colorSpace = THREE.SRGBColorSpace;
+    this.campfireFlames = [];
+    for (let i = 0; i < 4; i++) {
+      const fMat = new THREE.SpriteMaterial({
+        map: flameTex,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const fSp = new THREE.Sprite(fMat);
+      fSp.position.set((i - 1.5) * 0.11, 0.38 + (i % 2) * 0.10, ((i % 2) - 0.5) * 0.10);
+      fSp.scale.set(0.46 + (i % 2) * 0.14, 0.72 + (i % 3) * 0.18, 1);
+      fSp.userData = { baseY: fSp.position.y, baseSx: fSp.scale.x, baseSy: fSp.scale.y, phase: i * 1.7 };
+      cfGrp.add(fSp);
+      this.campfireFlames.push(fSp);
+    }
+    // 18 rising orange campfire embers!
+    const embCount = 18;
+    const embPos = new Float32Array(embCount * 3);
+    this.emberSeeds = [];
+    for (let i = 0; i < embCount; i++) {
+      this.emberSeeds.push({ ang: i * 1.9, r: 0.06 + (i % 5) * 0.045, y: (i / embCount) * 2.1, spd: 0.65 + (i % 4) * 0.22 });
+      embPos[i * 3 + 1] = 0.2 + this.emberSeeds[i].y;
+    }
+    const embGeo = new THREE.BufferGeometry();
+    embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
+    const embCan = document.createElement('canvas');
+    embCan.width = 32; embCan.height = 32;
+    const eCtx = embCan.getContext('2d');
+    const eg = eCtx.createRadialGradient(16, 16, 1, 16, 16, 14);
+    eg.addColorStop(0, 'rgba(255,230,140,1)');
+    eg.addColorStop(0.5, 'rgba(255,110,20,0.8)');
+    eg.addColorStop(1, 'rgba(255,60,0,0)');
+    eCtx.fillStyle = eg;
+    eCtx.fillRect(0, 0, 32, 32);
+    const embTex = new THREE.CanvasTexture(embCan);
+    this.campfireEmbers = new THREE.Points(
+      embGeo,
+      new THREE.PointsMaterial({ map: embTex, size: 0.14, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    cfGrp.add(this.campfireEmbers);
+
+    this.campfireLight = new THREE.PointLight(0xff8a32, 2.5, 13, 1.7);
+    this.campfireLight.position.set(0, 0.72, 0);
     cfGrp.add(this.campfireLight);
     this.group.add(cfGrp);
 
@@ -1303,7 +1400,7 @@ export class HighlandsWorld {
     helipad.name = 'SummitHelipad';
     this.group.add(helipad);
 
-    // Iconic 11m 3D Forest Fire Lookout Tower overlooking the entire 940m mountain range!
+    // Iconic 11m 3D Forest Fire Lookout Tower with realistic interior watch-room, reflective glass & stairs!
     const lookout = new THREE.Group();
     lookout.name = 'EaglesPeakLookoutTower';
     const lkX = sumCx + 7.2;
@@ -1320,10 +1417,17 @@ export class HighlandsWorld {
       stilt.castShadow = true;
       lookout.add(stilt);
     }
-    // Cross X-bracing & intermediate landing deck
+    // Cross X-bracing, intermediate landing deck & exterior zig-zag timber stairs!
     const midDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 4.4), timberMat);
     midDeck.position.y = 3.2;
     lookout.add(midDeck);
+    const stair1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.14, 4.5), timberMat);
+    stair1.position.set(-1.3, 1.6, 0);
+    stair1.rotation.x = 0.72;
+    const stair2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.14, 4.7), timberMat);
+    stair2.position.set(1.3, 5.0, 0);
+    stair2.rotation.x = -0.74;
+    lookout.add(stair1, stair2);
     for (const side of [-1, 1]) {
       const br1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 4.9, 0.10), rustSteel);
       br1.position.set(0, 4.8, side * legOff);
@@ -1344,24 +1448,36 @@ export class HighlandsWorld {
       r.position.set(railPos[0], railPos[1], railPos[2]);
       lookout.add(r);
     }
-    // Lookout Watch Cabin (lower timber walls + panoramic windows with architectural dark corner/center mullions + roof!)
+    // Lookout Watch Cabin: recessed dark-wood interior console + warm pendant lamp + translucent reflective glass!
     const cabBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.15, 3.8), timberMat);
     cabBase.position.y = 7.42;
     cabBase.castShadow = true;
     lookout.add(cabBase);
-    const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(3.64, 1.25, 3.64), warmWindowMat);
+    const interiorDesk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 1.4), darkTimber);
+    interiorDesk.position.set(0, 8.2, 0);
+    const interiorLamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), warmWindowMat);
+    interiorLamp.position.set(0, 9.0, 0);
+    const cabGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4846,
+      emissive: 0x6a4720,
+      emissiveIntensity: 0.35,
+      roughness: 0.14,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.56,
+    });
+    const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(3.64, 1.25, 3.64), cabGlassMat);
     cabGlass.position.y = 8.60;
-    lookout.add(cabGlass);
-    // Crisp dark timber corner & mid window mullions framing the panoramic glass!
+    lookout.add(interiorDesk, interiorLamp, cabGlass);
     for (const [mx, mz] of [[-1.85, -1.85], [1.85, -1.85], [-1.85, 1.85], [1.85, 1.85], [0, 1.85], [0, -1.85], [1.85, 0], [-1.85, 0]]) {
       const mul = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.32, 0.14), darkTimber);
       mul.position.set(mx, 8.60, mz);
       lookout.add(mul);
     }
-    const cabHeader = new THREE.Mesh(new THREE.BoxGeometry(3.92, 0.16, 3.92), darkTimber);
+    const cabHeader = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 4.2), darkTimber);
     cabHeader.position.y = 9.24;
     lookout.add(cabHeader);
-    const cabRoof = new THREE.Mesh(new THREE.ConeGeometry(3.65, 1.85, 4), roofMat);
+    const cabRoof = new THREE.Mesh(new THREE.ConeGeometry(3.75, 1.85, 4), roofMat);
     cabRoof.position.y = 10.18;
     cabRoof.rotation.y = Math.PI * 0.25;
     cabRoof.castShadow = true;
@@ -1383,7 +1499,7 @@ export class HighlandsWorld {
     lookout.add(sumBeacon);
     this.beaconLights.push(sumBeacon);
 
-    const lookoutGlow = new THREE.PointLight(0xffbe66, 3.0, 22, 1.6);
+    const lookoutGlow = new THREE.PointLight(0xffbe66, 2.6, 20, 1.6);
     lookoutGlow.position.set(0, 8.6, 0);
     lookout.add(lookoutGlow);
 
@@ -1647,25 +1763,68 @@ export class HighlandsWorld {
     buildInst(cedar.barkGeo, barkMat, cedarTransforms, null, true, 'InstancedCedarTrunks');
     buildInst(cedar.leafGeo, leafMat, cedarTransforms, cedarColors, true, 'InstancedCedarCanopies');
 
-    // 3. Lush 3-Frond Rosette Forest Ferns with Upward-Biased Normals (eliminates dark backlit frond shadows!)
-    const fernGeom = new THREE.PlaneGeometry(1.55, 1.32);
-    fernGeom.translate(0, 0.46, 0);
-    const fNrm = fernGeom.attributes.normal;
-    for (let i = 0; i < fNrm.count; i++) {
-      fNrm.setXYZ(i, 0, 0.86, 0.50);
-    }
-    fNrm.needsUpdate = true;
+    // 3. Lush 3-Frond Rosette Forest Ferns with True Upward World-Space Normals (ZERO pitch-black backfaces!)
+    const fernMat = new THREE.MeshStandardMaterial({
+      map: leafAlb,
+      color: 0x5c7c48,
+      alphaTest: 0.38,
+      roughness: 0.90,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.28,
+    });
+    fernMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this.uniforms.uTime;
+      shader.uniforms.uSunDir = this.uniforms.uSunDir;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `
+          #include <common>
+          uniform float uTime;
+          varying vec3 vUpView;
+          varying float vFernH;
+        `)
+        .replace('#include <begin_vertex>', `
+          #include <begin_vertex>
+          vFernH = clamp(position.y / 1.15, 0.0, 1.0);
+          float ph = 0.0;
+          #ifdef USE_INSTANCING
+            ph = instanceMatrix[3].x * 0.4 + instanceMatrix[3].z * 0.4;
+          #endif
+          transformed.x += sin(uTime * 1.9 + ph) * 0.06 * vFernH;
+          vUpView = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+        `);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `
+          #include <common>
+          uniform vec3 uSunDir;
+          varying vec3 vUpView;
+          varying float vFernH;
+        `)
+        .replace('#include <normal_fragment_begin>', `
+          #include <normal_fragment_begin>
+          // Lock BOTH front & back faces of fern quads to smooth upward canopy normal (kills black/white split!)
+          normal = normalize(vUpView);
+        `)
+        .replace('#include <map_fragment>', `
+          #include <map_fragment>
+          diffuseColor.rgb *= mix(0.42, 0.84, vFernH);
+        `);
+    };
+    this.foliageMaterials.push(fernMat);
+
+    const fernGeom = new THREE.PlaneGeometry(1.48, 1.24);
+    fernGeom.translate(0, 0.44, 0);
 
     const fernMatrices = [];
     const fernColors = [];
     const understoryPalette = [
-      new THREE.Color(0x748f5a),
-      new THREE.Color(0x5e784c),
-      new THREE.Color(0x8e9b5c),
-      new THREE.Color(0xa08e56),
-      new THREE.Color(0x55704e),
+      new THREE.Color(0x406032),
+      new THREE.Color(0x36542c),
+      new THREE.Color(0x4c6c38),
+      new THREE.Color(0x546334),
+      new THREE.Color(0x2f4d2c),
     ];
-    for (let i = 0; i < 440; i++) {
+    for (let i = 0; i < 420; i++) {
       const z = -12 + rnd() * 324;
       const cx = trailCenterX(z);
       const side = rnd() < 0.5 ? -1 : 1;
@@ -1676,19 +1835,19 @@ export class HighlandsWorld {
       if (Math.hypot(x - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER) < 12.5) continue;
       const y = baseTerrainHeight(x, z);
       if (y < WATER_LEVEL + 0.08) continue;
-      const col = understoryPalette[Math.floor(rnd() * understoryPalette.length)].clone().multiplyScalar(0.80 + rnd() * 0.28);
+      const col = understoryPalette[Math.floor(rnd() * understoryPalette.length)].clone().multiplyScalar(0.84 + rnd() * 0.24);
       const baseRot = rnd() * Math.PI * 2;
-      const baseScale = (inForest ? 0.75 : 0.60) + rnd() * 0.80;
+      const baseScale = (inForest ? 0.72 : 0.58) + rnd() * 0.72;
       for (let k = 0; k < 3; k++) {
-        dummy.position.set(x, y - 0.16, z);
-        dummy.rotation.set(0.36 + (rnd() - 0.5) * 0.18, baseRot + k * (Math.PI / 3), (rnd() - 0.5) * 0.22);
+        dummy.position.set(x, y - 0.18, z);
+        dummy.rotation.set(0.32 + (rnd() - 0.5) * 0.16, baseRot + k * (Math.PI / 3), (rnd() - 0.5) * 0.18);
         dummy.scale.set(baseScale, baseScale * (0.85 + rnd() * 0.25), baseScale);
         dummy.updateMatrix();
         fernMatrices.push(dummy.matrix.clone());
         fernColors.push(col);
       }
     }
-    buildInst(fernGeom, leafMat, fernMatrices, fernColors, false, 'InstancedHighlandFerns');
+    buildInst(fernGeom, fernMat, fernMatrices, fernColors, false, 'InstancedHighlandFerns');
 
     this._buildForestWildernessDetails(barkMat, rnd);
   }
@@ -1887,14 +2046,14 @@ export class HighlandsWorld {
       this.group.add(grp);
     }
 
-    // E) Drifting Sunlit Forest Dust / Pollen Motes across extended trail
-    const moteCount = 340;
+    // E) Drifting Sunlit Forest Dust / Pollen Motes with Soft Circular Radial Glow Sprite (ZERO square white dots!)
+    const moteCount = 260;
     const motePos = new Float32Array(moteCount * 3);
     this.moteSeeds = new Float32Array(moteCount * 4);
     for (let i = 0; i < moteCount; i++) {
       const mz = -4 + rnd() * 318;
       const mx = trailCenterX(mz) + (rnd() - 0.5) * 32.0;
-      const my = baseTerrainHeight(mx, mz) + 0.6 + rnd() * 8.5;
+      const my = baseTerrainHeight(mx, mz) + 0.8 + rnd() * 8.5;
       motePos[i * 3 + 0] = mx;
       motePos[i * 3 + 1] = my;
       motePos[i * 3 + 2] = mz;
@@ -1903,13 +2062,26 @@ export class HighlandsWorld {
       this.moteSeeds[i * 4 + 2] = mz;
       this.moteSeeds[i * 4 + 3] = rnd() * Math.PI * 2;
     }
+    const mCan = document.createElement('canvas');
+    mCan.width = 64; mCan.height = 64;
+    const mCtx = mCan.getContext('2d');
+    const mg = mCtx.createRadialGradient(32, 32, 2, 32, 32, 28);
+    mg.addColorStop(0.0, 'rgba(255, 246, 210, 1.0)');
+    mg.addColorStop(0.45, 'rgba(246, 224, 168, 0.55)');
+    mg.addColorStop(1.0, 'rgba(246, 224, 168, 0.0)');
+    mCtx.fillStyle = mg;
+    mCtx.fillRect(0, 0, 64, 64);
+    const moteTex = new THREE.CanvasTexture(mCan);
+    moteTex.colorSpace = THREE.SRGBColorSpace;
     const moteGeo = new THREE.BufferGeometry();
     moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
     const moteMat = new THREE.PointsMaterial({
+      map: moteTex,
       color: 0xf4e3b8,
-      size: 0.14,
+      size: 0.22,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.45,
+      alphaTest: 0.02,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -1949,10 +2121,10 @@ export class HighlandsWorld {
   }
 
   _buildDiscoveryCrates() {
-    // 5 Hidden Trail Expedition Relics / Supply Crates across Basecamp, Mud Forest, River Ruins, Cedar Ridge & Eagle's Peak!
+    // 5 Hidden Trail Supply Crates placed cleanly on clear shoulder earth (ZERO rock clipping!)
     const crateDefs = [
       { id: 'relic_radio',   name: 'RADIO RELAY CACHE',      z: 18,  lat: -6.8 },
-      { id: 'relic_logging', name: 'LOGGING CAMP TOOLBOX',   z: 54,  lat:  5.2 },
+      { id: 'relic_logging', name: 'LOGGING CAMP TOOLBOX',   z: 54,  lat:  4.5 },
       { id: 'relic_river',   name: 'RIVER FORD BEACON',      z: 124, lat: -5.4 },
       { id: 'relic_bridge',  name: 'CEDAR CANYON RELIC',     z: 194, lat:  5.8 },
       { id: 'relic_summit',  name: "EAGLE'S PEAK HELI DROP", z: 313, lat: -5.4 },
@@ -1969,7 +2141,7 @@ export class HighlandsWorld {
 
     this.discoveryCrates = crateDefs.map((cd, idx) => {
       const wx = trailCenterX(cd.z) + cd.lat;
-      const wy = baseTerrainHeight(wx, cd.z);
+      const wy = sampleTerrain(wx, cd.z).height;
       const grp = new THREE.Group();
       grp.name = `DiscoveryCrate_${cd.id}`;
       grp.position.set(wx, wy, cd.z);
@@ -2039,7 +2211,7 @@ export class HighlandsWorld {
         sp.material.opacity = 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(t * 1.7 + sp.userData.phase));
       }
     }
-    // Animate Summit Radar Dish, Aviation Tower Beacons, Campfire Flicker, Valley Clouds & Discovery Crates!
+    // Animate Summit Radar Dish, Aviation Beacons, Campfire Flames + Embers, Valley Clouds & Supply Crates!
     if (!isWorkshop && dt > 0) {
       if (this.radarDish) this.radarDish.rotation.y += dt * 0.85;
       const pulse = 0.4 + 2.4 * (0.5 + 0.5 * Math.sin(t * 3.6));
@@ -2047,7 +2219,27 @@ export class HighlandsWorld {
         if (b.material) b.material.emissiveIntensity = pulse;
       }
       if (this.campfireLight) {
-        this.campfireLight.intensity = 1.9 + Math.sin(t * 9.3) * 0.35 + Math.cos(t * 14.7) * 0.20;
+        this.campfireLight.intensity = 2.3 + Math.sin(t * 9.3) * 0.45 + Math.cos(t * 14.7) * 0.25;
+      }
+      if (this.campfireFlames) {
+        for (const f of this.campfireFlames) {
+          const flk = 0.86 + 0.22 * Math.sin(t * 11.0 + f.userData.phase) + 0.12 * Math.cos(t * 17.5 + f.userData.phase);
+          f.scale.set(f.userData.baseSx * (0.9 + 0.15 * flk), f.userData.baseSy * flk, 1);
+          f.position.y = f.userData.baseY + (flk - 0.9) * 0.12;
+        }
+      }
+      if (this.campfireEmbers && this.emberSeeds) {
+        const earr = this.campfireEmbers.geometry.attributes.position.array;
+        for (let i = 0; i < this.emberSeeds.length; i++) {
+          const es = this.emberSeeds[i];
+          es.y = (es.y + dt * es.spd) % 2.1;
+          const a = es.ang + t * 1.4;
+          const spread = es.r + es.y * 0.16;
+          earr[i * 3 + 0] = Math.cos(a) * spread;
+          earr[i * 3 + 1] = 0.22 + es.y;
+          earr[i * 3 + 2] = Math.sin(a) * spread;
+        }
+        this.campfireEmbers.geometry.attributes.position.needsUpdate = true;
       }
       for (const cl of this.valleyClouds) {
         cl.position.x = cl.userData.baseX + Math.sin(t * cl.userData.speed + cl.userData.phase) * 14.0;

@@ -2,7 +2,7 @@
 // & Interactive 3D Concrete Automotive Workshop Bay with Real 3D Part Inspection Cameras.
 
 import * as THREE from 'three';
-import { baseTerrainHeight, trailCenterX } from './terrain.js?v=20261230e';
+import { baseTerrainHeight, trailCenterX } from './terrain.js?v=20261230f';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
 export const WORKSHOP_ORIGIN = new THREE.Vector3(-180, 0, 0);
@@ -18,10 +18,10 @@ export const WORKSHOP_CAMERAS = {
 };
 
 export const CHARACTER_OUTFITS = [
-  { id: 'ranger',  name: 'HIGHLAND RANGER', tint: 0x9aa68e },
-  { id: 'desert',  name: 'SAHYADRI KHAKI',  tint: 0xc2b296 },
-  { id: 'tactical',name: 'NIGHT OPS',       tint: 0x707882 },
-  { id: 'rescue',  name: 'SUMMIT RESCUE',   tint: 0xd09a72 },
+  { id: 'ranger',   name: 'HIGHLAND RANGER', tint: 0x3f523a, jacket: 0x3f523a, pants: 0x2a2e2c, pack: 0x5c4a34 },
+  { id: 'desert',   name: 'SAHYADRI KHAKI',  tint: 0x8f7e5f, jacket: 0x8f7e5f, pants: 0x363b30, pack: 0x453b2c },
+  { id: 'tactical', name: 'MONSOON RIDER',   tint: 0x2f3c46, jacket: 0x2f3c46, pants: 0x1e2226, pack: 0x3a4248 },
+  { id: 'rescue',   name: 'SUMMIT RESCUE',   tint: 0xb85524, jacket: 0xb85524, pants: 0x242c36, pack: 0x2a2e30 },
 ];
 
 export class ExpeditionCharacterAndWorkshop {
@@ -33,6 +33,12 @@ export class ExpeditionCharacterAndWorkshop {
     this.characterRoot = null;
     this.mixer = null;
     this.charMeshes = [];
+    this.charUniforms = {
+      uJacketCol: { value: new THREE.Color(0x3f523a) },
+      uPantsCol:  { value: new THREE.Color(0x2a2e2c) },
+    };
+    this.packMat = null;
+    this.capMat = null;
     this.workshopGroup = new THREE.Group();
     this.workshopGroup.name = 'AutomotiveWorkshop3D';
     this.workshopGroup.position.copy(WORKSHOP_ORIGIN);
@@ -45,31 +51,134 @@ export class ExpeditionCharacterAndWorkshop {
   }
 
   async _loadRiggedCharacter() {
-    // Real anatomically proportioned rigged human skeletal mesh (Mixamo Soldier.glb, 2.16 MB!)
+    // Load Mixamo skeletal rig & restyle materials from glossy sci-fi armor into matte woven Indian expedition gear!
     const gltf = await this.gltfLoader.loadAsync('../ThirdParty/ThreeJS/assets/models/Soldier.glb');
     const char = gltf.scene;
     char.name = 'ExpeditionDriverCharacter';
     char.scale.setScalar(1.02);
 
+    const clothMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.88,
+      metalness: 0.05,
+      envMapIntensity: 0.45,
+    });
+    const cx = trailCenterX(0) + 2.38;
+    const cz = 0.95;
+    const groundY = baseTerrainHeight(cx, cz);
+    this.charUniforms.uBaseY = { value: groundY };
+
+    clothMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uJacketCol = this.charUniforms.uJacketCol;
+      shader.uniforms.uPantsCol = this.charUniforms.uPantsCol;
+      shader.uniforms.uBaseY = this.charUniforms.uBaseY;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nuniform float uBaseY;\nvarying float vBodyH;\nvarying vec3 vWorldPos;`)
+        .replace('#include <project_vertex>', `
+          vec4 wpChar = modelMatrix * vec4(transformed, 1.0);
+          vBodyH = wpChar.y - uBaseY;
+          vWorldPos = wpChar.xyz;
+          #include <project_vertex>
+        `);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `
+          #include <common>
+          uniform vec3 uJacketCol;
+          uniform vec3 uPantsCol;
+          varying float vBodyH;
+          varying vec3 vWorldPos;
+        `)
+        .replace('#include <map_fragment>', `
+          // True skinned world-space meters above boots (0.00m..1.80m — immune to Mixamo Z-up/cm bind pose!)
+          float h = clamp(vBodyH, 0.0, 2.0);
+          vec3 bootsCol = vec3(0.14, 0.09, 0.06);
+          vec3 beltCol  = vec3(0.08, 0.07, 0.06);
+          vec3 skinCol  = vec3(0.42, 0.27, 0.18); // Natural warm Indian bronze skin tone on neck/face!
+          vec3 hairCol  = vec3(0.06, 0.05, 0.05);
+          float weave = 0.93 + 0.07 * sin(vWorldPos.x * 80.0 + vWorldPos.z * 80.0) * cos(vWorldPos.y * 85.0);
+
+          vec3 col = mix(bootsCol, uPantsCol, smoothstep(0.19, 0.27, h));
+          col = mix(col, beltCol, smoothstep(0.87, 0.92, h) * (1.0 - smoothstep(0.96, 1.01, h)));
+          col = mix(col, uJacketCol, smoothstep(0.97, 1.04, h));
+          col = mix(col, skinCol, smoothstep(1.44, 1.50, h));
+          col = mix(col, hairCol, smoothstep(1.64, 1.70, h));
+          diffuseColor.rgb = col * weave;
+        `);
+    };
+
+    const goggleMat = new THREE.MeshStandardMaterial({
+      color: 0x161c20,
+      roughness: 0.22,
+      metalness: 0.65,
+      envMapIntensity: 0.9,
+    });
+
+    let spineBone = null;
+    let headBone = null;
     char.traverse((o) => {
+      if (o.isBone) {
+        if (/Spine2/i.test(o.name)) spineBone = o;
+        else if (/^mixamorig:?Head$/i.test(o.name)) headBone = o;
+      }
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
-        if (o.material) {
-          o.material = o.material.clone();
-          o.material.roughness = Math.min(0.85, (o.material.roughness || 0.7) + 0.1);
-          this.charMeshes.push(o);
-        }
+        const isVisor = /visor/i.test(o.name) || /visor/i.test(o.material?.name || '');
+        o.material = isVisor ? goggleMat : clothMat;
+        this.charMeshes.push(o);
       }
     });
 
-    // Position the explorer naturally beside active 4x4 rig at the Highlands Basecamp facing 3/4 toward camera!
-    const cx = trailCenterX(0) + 1.95;
-    const cz = 1.25;
-    char.position.set(cx, baseTerrainHeight(cx, cz), cz);
-    char.rotation.y = 0.42;
+    // Attach sleek 3D 45L Expedition Trekking Backpack + Rolled Tarp + Radio Antenna onto Spine2 bone!
+    this.packMat = new THREE.MeshStandardMaterial({ color: 0x453b2c, roughness: 0.88, metalness: 0.05 });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1b1e1c, roughness: 0.9 });
+    const tarpMat = new THREE.MeshStandardMaterial({ color: 0x3b4d36, roughness: 0.82 });
+    if (spineBone) {
+      const packGrp = new THREE.Group();
+      packGrp.name = 'ExplorerBackpack3D';
+      packGrp.scale.setScalar(100);
+      packGrp.position.set(0, 5, -13);
+      const mainBag = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.36, 0.14), this.packMat);
+      const topFlap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.15), strapMat);
+      topFlap.position.set(0, 0.17, -0.01);
+      const bedroll = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.28, 10), tarpMat);
+      bedroll.rotation.z = Math.PI / 2;
+      bedroll.position.set(0, 0.22, -0.02);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.30, 5), strapMat);
+      ant.position.set(0.10, 0.28, 0.01);
+      packGrp.add(mainBag, topFlap, bedroll, ant);
+      spineBone.add(packGrp);
+    }
+    // Attach snug Trail Expedition Cap + Mini Headlamp onto Head bone!
+    this.capMat = new THREE.MeshStandardMaterial({ color: 0x364932, roughness: 0.86, metalness: 0.04 });
+    if (headBone) {
+      const capGrp = new THREE.Group();
+      capGrp.name = 'ExplorerTrailCap3D';
+      capGrp.scale.setScalar(100);
+      capGrp.position.set(0, 11.8, 0.8);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.104, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54), this.capMat);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.10), this.capMat);
+      brim.position.set(0, 0.004, 0.095);
+      brim.rotation.x = 0.09;
+      const lamp = new THREE.Mesh(
+        new THREE.BoxGeometry(0.036, 0.020, 0.020),
+        new THREE.MeshStandardMaterial({ color: 0x222628, emissive: 0xffd280, emissiveIntensity: 0.85 })
+      );
+      lamp.position.set(0, 0.038, 0.095);
+      capGrp.add(dome, brim, lamp);
+      headBone.add(capGrp);
+    }
+
+    // Position Explorer beside the rig facing heroically 3/4 toward the player camera (Soldier.glb faces local -Z!)
+    char.position.set(cx, groundY, cz);
+    char.rotation.y = Math.PI + 0.34;
     this.scene.add(char);
     this.characterRoot = char;
+
+    // Subtle warm lobby showcase key light illuminating BOTH explorer and dark SUV bodywork!
+    this.lobbyHeroLight = new THREE.PointLight(0xffdcb0, 2.4, 12, 1.5);
+    this.lobbyHeroLight.position.set(cx + 1.6, groundY + 2.6, cz + 2.8);
+    this.scene.add(this.lobbyHeroLight);
 
     // Play genuine skeletal Idle animation clip!
     if (gltf.animations && gltf.animations.length > 0) {
@@ -82,15 +191,15 @@ export class ExpeditionCharacterAndWorkshop {
 
   setCharacterOutfit(outfitId) {
     const o = CHARACTER_OUTFITS.find((c) => c.id === outfitId) || CHARACTER_OUTFITS[0];
-    for (const m of this.charMeshes) {
-      if (m.material && m.material.color) {
-        m.material.color.setHex(o.tint);
-      }
-    }
+    this.charUniforms.uJacketCol.value.setHex(o.jacket);
+    this.charUniforms.uPantsCol.value.setHex(o.pants);
+    if (this.packMat) this.packMat.color.setHex(o.pack);
+    if (this.capMat) this.capMat.color.setHex(o.jacket);
   }
 
   setCharacterVisible(vis) {
     if (this.characterRoot) this.characterRoot.visible = vis;
+    if (this.lobbyHeroLight) this.lobbyHeroLight.visible = vis;
   }
 
   setWorkshopVisible(vis) {
