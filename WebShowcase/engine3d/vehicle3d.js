@@ -2,7 +2,7 @@
 // 6-DOF 4-Wheel Independent Suspension Physics, Deep User Customizer, Live RTT Mirrors, Rain Wipers & VFX.
 
 import * as THREE from 'three';
-import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230d';
+import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230e';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
 const VEH_BASE = '../Assets/_Project/Art/Vehicles/';
@@ -182,6 +182,9 @@ export class OffroadVehicle3D {
     this.currentSurface = 'Dirt';
     this.currentZone = 'Highlands Basecamp';
     this.submergedDepth = 0;
+    this.boostActive = false;
+    this.boostHeat = 0;
+    this.boostOverheated = false;
 
     this.wheelOffsets = [
       new THREE.Vector3( 0.84, 0.58,  1.34),
@@ -724,6 +727,7 @@ export class OffroadVehicle3D {
     p.life = life;
     p.maxLife = life;
     p.size = size;
+    p.kind = kind;
     const mat = p.sprite.material;
     if (kind === 'mud') {
       mat.map = this.mudTex;
@@ -743,6 +747,12 @@ export class OffroadVehicle3D {
       p.gravity = 16.0;
       p.grow = 0.4;
       p.maxAlpha = 0.85;
+    } else if (kind === 'exhaust') {
+      mat.map = this.dustTex;
+      mat.color.setHex(this.boostActive ? 0x3b3834 : 0x767876);
+      p.gravity = -1.6;
+      p.grow = 2.4;
+      p.maxAlpha = this.boostActive ? 0.56 : 0.30;
     } else {
       mat.map = this.dustTex;
       mat.color.setHex(0xa89275);
@@ -1051,8 +1061,19 @@ export class OffroadVehicle3D {
         }
 
         const activeRatio = (this.gear < 0 ? 3.85 : gearRatios[this.gear - 1]) * rangeMult;
+        const wantsBoost = !!input.boost && input.throttle > 0.15 && this.fuel > 0.01 && !this.boostOverheated;
+        if (wantsBoost) {
+          this.boostActive = true;
+          this.boostHeat = Math.min(1.0, this.boostHeat + sdt * 0.28);
+          if (this.boostHeat >= 0.99) this.boostOverheated = true;
+        } else {
+          this.boostActive = false;
+          this.boostHeat = Math.max(0.0, this.boostHeat - sdt * 0.22);
+          if (this.boostHeat <= 0.45) this.boostOverheated = false;
+        }
+
         const targetRpm = THREE.MathUtils.clamp(
-          820 + (Math.abs(fwdSpeed) / this.wheelRadius) * activeRatio * 44 + (input.throttle * 1150) + (this.gear < 0 ? input.brake * 900 : 0),
+          820 + (Math.abs(fwdSpeed) / this.wheelRadius) * activeRatio * 44 + (input.throttle * 1150) + (this.boostActive ? 460 : 0) + (this.gear < 0 ? input.brake * 900 : 0),
           780, 5600
         );
         this.rpm += (targetRpm - this.rpm) * Math.min(1, sdt * 7.5);
@@ -1060,7 +1081,9 @@ export class OffroadVehicle3D {
         const et = ENGINE_TUNES.find((e) => e.id === this.upgrades.engineTune) || ENGINE_TUNES[0];
         const rpmNorm = (this.rpm - 800) / 4800;
         const torqueCurve = 0.74 + 0.26 * Math.sin(rpmNorm * Math.PI * 0.85);
-        const topSpeed = (this.lowRange4L ? 9.0 : this.maxSpeed * et.speedMult) * (this.airedDown18Psi ? 0.88 : 1.0);
+        const boostSpdMult = this.boostActive ? 1.18 : 1.0;
+        const boostTrqMult = this.boostActive ? 1.28 : 1.0;
+        const topSpeed = (this.lowRange4L ? 9.0 : this.maxSpeed * et.speedMult * boostSpdMult) * (this.airedDown18Psi ? 0.88 : 1.0);
         const gov = fwdSpeed > topSpeed ? Math.max(0, 1 - (fwdSpeed - topSpeed) * 0.45) : 1.0;
         const fuelMult = this.fuel > 0.005 ? 1.0 : 0.35;
 
@@ -1074,8 +1097,8 @@ export class OffroadVehicle3D {
             // Braking cleanly out of reverse before accelerating forward
             driveForce = this.mass * 11.5 * input.throttle;
           } else {
-            driveForce = (this.baseTorque * et.torqueMult * activeRatio * 3.7 * torqueCurve * gov * fuelMult * input.throttle) / this.wheelRadius;
-            this.fuel = Math.max(0, this.fuel - sdt * (0.00048 + input.throttle * 0.00085));
+            driveForce = (this.baseTorque * et.torqueMult * boostTrqMult * activeRatio * 3.7 * torqueCurve * gov * fuelMult * input.throttle) / this.wheelRadius;
+            this.fuel = Math.max(0, this.fuel - sdt * (0.00048 + input.throttle * 0.00085 * (this.boostActive ? 1.45 : 1.0)));
           }
         } else if (input.brake > 0.01) {
           if (fwdSpeed > 0.30) {
@@ -1131,6 +1154,8 @@ export class OffroadVehicle3D {
           this.mudAmount = Math.max(0.02, this.mudAmount - sp.washRate * sdt * 0.65);
         }
       } else {
+        this.boostActive = false;
+        this.boostHeat = Math.max(0.0, this.boostHeat - sdt * 0.22);
         this.yawRate *= Math.exp(-2.0 * sdt);
         this.yaw += this.yawRate * sdt;
       }
@@ -1224,7 +1249,7 @@ export class OffroadVehicle3D {
     }
 
     // Engine thermal gauge & persistent tire tracks + physics-driven 3D particles!
-    const targetTemp = 0.36 + (this.rpm / 5600) * 0.38 + (this.lowRange4L ? 0.08 : 0);
+    const targetTemp = 0.36 + (this.rpm / 5600) * 0.38 + (this.lowRange4L ? 0.08 : 0) + (this.boostActive ? 0.14 : 0);
     this.engineTemp += (targetTemp - this.engineTemp) * Math.min(1, dt * 0.5);
     this._updateTracksAndParticles(dt, input);
     this._updateWindshieldRainMask(dt, rainIntensity);
@@ -1237,6 +1262,16 @@ export class OffroadVehicle3D {
     const q = new THREE.Quaternion().setFromEuler(euler);
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+
+    // Diesel Exhaust Plumes emitted from the real tailpipe proportional to throttle & Turbo Boost!
+    const exChance = (input.throttle > 0.15 ? (this.boostActive ? 22 : 9) : 0) * dt;
+    if (exChance > 0 && Math.random() < Math.min(0.95, exChance)) {
+      const tailPos = new THREE.Vector3(-0.56, 0.44, -this.axleZ - 0.88).applyQuaternion(q).add(this.pos);
+      const exVel = fwd.clone().multiplyScalar(-1.6 - (this.boostActive ? 2.4 : 0.8));
+      exVel.y = 0.45 + Math.random() * 0.55;
+      exVel.x += (Math.random() - 0.5) * 0.35;
+      this.emitParticle(tailPos, exVel, 'exhaust', this.boostActive ? 0.34 : 0.22, this.boostActive ? 0.62 : 0.48);
+    }
 
     for (let i = 0; i < 4; i++) {
       const ws = this.wheelState[i];

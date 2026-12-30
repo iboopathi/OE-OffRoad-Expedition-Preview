@@ -8,7 +8,7 @@
 // golden drifting ember particles, and optional external H.264 .mp4 trailer playback (?introVideo=<url>).
 
 import * as THREE from 'three';
-import { trailCenterX } from './terrain.js?v=20261230d';
+import { trailCenterX } from './terrain.js?v=20261230e';
 
 export const INTRO_DURATION = 11.2;
 

@@ -168,7 +168,7 @@
   .bar-fill.fuel { background: #6b965d; }
 
   .hud-right-cluster { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-  .tactical-strip { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 260px; }
+  .tactical-strip { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 286px; }
   .pedal-row { display: flex; gap: 8px; align-items: flex-end; }
   .pedal-btn {
     width: 66px; height: 68px; border-radius: 12px;
@@ -248,6 +248,84 @@
     background: rgba(255,255,255,0.14); border-radius: 3px;
   }
 
+  /* Explorer Rank Pill & Mission Summary */
+  .rank-pill {
+    padding: 7px 11px; font-size: 10px; font-weight: 800; letter-spacing: 1px;
+    color: var(--sand); white-space: nowrap;
+  }
+  .rank-pill span { color: var(--accent); }
+  .mission-desc-line {
+    font-size: 10px; color: var(--muted); letter-spacing: 0.5px; line-height: 1.3;
+    border-top: 1px solid rgba(222, 209, 182, 0.12); padding-top: 5px;
+  }
+
+  /* Live Top-Right Tactical Topo Minimap */
+  #hud-minimap-wrap {
+    position: fixed; top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    right: max(12px, env(safe-area-inset-right)); z-index: 14;
+    width: 106px; height: 106px; padding: 4px; cursor: pointer;
+    transition: width 0.2s ease, height 0.2s ease;
+  }
+  #hud-minimap-wrap.expanded { width: 158px; height: 158px; }
+  #hud-minimap-wrap.hidden { display: none !important; }
+  #hud-minimap { width: 100%; height: 100%; border-radius: 7px; display: block; }
+  .minimap-lbl {
+    position: absolute; bottom: 5px; left: 7px; font-size: 8px; font-weight: 800;
+    letter-spacing: 1px; color: rgba(222, 209, 182, 0.78); pointer-events: none;
+  }
+
+  /* Mission Countdown Timer Badge */
+  .hud-zone-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hud-timer {
+    font-size: 11px; font-weight: 900; letter-spacing: 1px; font-variant-numeric: tabular-nums;
+    padding: 2px 6px; border-radius: 5px;
+    background: rgba(217, 122, 38, 0.24); border: 1px solid var(--accent); color: #ffd49c;
+  }
+  .hud-timer.urgent { background: rgba(220, 42, 30, 0.45); border-color: #ff6b5a; color: #fff; animation: recPulse 0.6s infinite; }
+  .hud-timer.hidden { display: none !important; }
+
+  /* 4-Wheel Traction & Pitch/Roll Micro-Telemetry inside Center Gauge */
+  .wheel-telem-col {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding-left: 8px; border-left: 1px solid rgba(222, 209, 182, 0.16);
+  }
+  .wheel-grid { display: grid; grid-template-columns: repeat(2, 7px); gap: 4px 10px; }
+  .w-dot {
+    width: 7px; height: 11px; border-radius: 2px; background: #60b868;
+    border: 1px solid rgba(255,255,255,0.28); transition: background 0.1s linear;
+  }
+  .w-dot.slip { background: #e89b26; }
+  .w-dot.water { background: #3cb8e6; }
+  .w-dot.air { background: #e24236; }
+  #hud-incline { font-size: 8px; font-weight: 800; letter-spacing: 0.4px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bar-fill.boost { background: linear-gradient(90deg, #e08a2e, #ff4b2b); width: 0%; }
+
+  /* Draggable Virtual Steering Wheel */
+  .steer-row.hidden, .virtual-wheel.hidden { display: none !important; }
+  .virtual-wheel {
+    width: 112px; height: 112px; border-radius: 50%;
+    background: rgba(16, 21, 24, 0.78); border: 2px solid rgba(222, 209, 182, 0.34);
+    backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; position: relative;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+  }
+  .virtual-wheel:active { cursor: grabbing; border-color: var(--accent); }
+  #wheel-svg { width: 96px; height: 96px; transition: transform 0.04s linear; pointer-events: none; }
+
+  /* Boost button overheat & active styling */
+  #btn-boost.boosting { background: #ff5b26 !important; color: #fff !important; border-color: #ffd09a !important; box-shadow: 0 0 14px rgba(255, 91, 38, 0.65); }
+  #btn-boost.overheat { background: rgba(170, 32, 24, 0.7) !important; color: #ffb8b0 !important; border-color: #ff6050 !important; }
+
+  /* Cinematic Photo Mode Clean Bar */
+  #photo-overlay {
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  .photo-bar {
+    padding: 8px 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+  }
+  .photo-hint { font-size: 9px; font-weight: 800; letter-spacing: 1.4px; color: var(--sand); opacity: 0.85; padding: 5px 12px; }
+
   /* Mobile Portrait & Short Landscape Responsiveness (ZERO overlaps or clips!) */
   @media (max-width: 720px) {
     .hud-center-gauge { min-width: 146px; padding: 6px 10px; gap: 8px; }
@@ -263,26 +341,36 @@
     .hud-top { flex-direction: column; align-items: stretch; gap: 6px; }
     .hud-top-actions { justify-content: flex-start; gap: 4px; }
     .hud-top-actions .chip-btn { padding: 4px 7px; font-size: 9px; }
+    #hud-minimap-wrap { top: 112px; right: 12px; width: 78px; height: 78px; }
+    #toast-banner { top: 158px; font-size: 10px; padding: 5px 12px; }
     .hud-bottom { position: relative; align-items: flex-end; }
     .hud-center-gauge {
-      position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%);
-      min-width: 156px; padding: 5px 10px;
+      position: fixed; bottom: 136px; left: 50%; transform: translateX(-50%);
+      min-width: 162px; padding: 5px 9px; gap: 7px;
     }
-    .tactical-strip { max-width: 175px; gap: 4px; }
-    .tactical-strip .chip-btn { padding: 4px 6px; font-size: 9px; }
-    .drive-btn { width: 48px; height: 46px; font-size: 15px; }
-    .pedal-btn { width: 48px; height: 52px; font-size: 9px; }
-    .pedal-btn.gas { height: 62px; }
-    .pedal-btn.hb { width: 40px; height: 42px; font-size: 8px; }
+    .tactical-strip { max-width: 214px; gap: 3px; }
+    .tactical-strip .chip-btn { padding: 4px 5px; font-size: 8.5px; letter-spacing: 0.4px; }
+    .drive-btn { width: 46px; height: 44px; font-size: 15px; }
+    .virtual-wheel { width: 92px; height: 92px; }
+    #wheel-svg { width: 78px; height: 78px; }
+    .pedal-btn { width: 46px; height: 50px; font-size: 9px; }
+    .pedal-btn.gas { height: 60px; }
+    .pedal-btn.hb { width: 38px; height: 40px; font-size: 8px; }
   }
   @media (max-height: 460px) {
     .brand-title { font-size: 16px; }
+    .mission-desc-line { display: none; }
     .lobby-controls-card { padding: 6px 9px; gap: 4px; }
     .lobby-controls-card .chip-btn { padding: 4px 7px; font-size: 9px; }
     .hud-mission-box { padding: 5px 9px; }
-    .drive-btn { width: 52px; height: 44px; }
-    .pedal-btn { width: 54px; height: 52px; }
-    .pedal-btn.gas { height: 62px; }
+    .hud-top-actions { gap: 4px; }
+    .hud-top-actions .chip-btn { padding: 4px 7px; font-size: 9px; }
+    #hud-minimap-wrap { top: 54px; right: 12px; width: 72px; height: 72px; }
+    .drive-btn { width: 50px; height: 42px; }
+    .virtual-wheel { width: 88px; height: 88px; }
+    #wheel-svg { width: 74px; height: 74px; }
+    .pedal-btn { width: 52px; height: 48px; }
+    .pedal-btn.gas { height: 58px; }
   }
 
   /* =========================================================
@@ -544,6 +632,7 @@
       </div>
       <div class="lobby-top-right interactive">
         <button class="chip-btn" id="btn-replay-intro">▶ INTRO</button>
+        <div class="glass-bar rank-pill" id="lobby-rank">RANK I · <span>ROOKIE SCOUT</span></div>
         <div class="glass-bar credit-pill" id="lobby-credits">2,400 CR</div>
       </div>
     </div>
@@ -553,6 +642,10 @@
         <div class="ctrl-row" id="lobby-vehicles">
           <span class="ctrl-label">VEHICLE</span>
         </div>
+        <div class="ctrl-row" id="lobby-missions">
+          <span class="ctrl-label">CONTRACT</span>
+        </div>
+        <div class="mission-desc-line" id="lobby-mission-desc">Full 420m ascent from Basecamp across Timber Bridge to Eagle's Peak Summit (7 Checkpoints · +500 CR).</div>
         <div class="ctrl-row">
           <span class="ctrl-label">WEATHER</span>
           <button class="chip-btn active" data-wx="day">DAY</button>
@@ -582,9 +675,12 @@
   <div id="hud-overlay" class="overlay hidden">
     <div class="hud-top">
       <div class="glass-bar hud-mission-box interactive">
-        <div class="hud-zone-title" id="hud-zone">HIGHLANDS BASECAMP</div>
+        <div class="hud-zone-row">
+          <div class="hud-zone-title" id="hud-zone">HIGHLANDS BASECAMP</div>
+          <span class="hud-timer hidden" id="hud-timer">01:35</span>
+        </div>
         <div class="hud-obj-line" id="hud-objective">↑ CHECKPOINT 1/7 · 32 m</div>
-        <div class="hud-surf-line" id="hud-surface">FOREST DIRT</div>
+        <div class="hud-surf-line"><span id="hud-surface">FOREST DIRT</span> · <span id="hud-relics">RELICS 0/5</span></div>
       </div>
 
       <div class="hud-top-actions interactive">
@@ -598,7 +694,13 @@
       </div>
     </div>
 
-    <!-- Collapsible 1-Tap 8-Angle Gameplay POV Selector Bar (zero trail obstruction when closed!) -->
+    <!-- Live Top-Right Tactical Topo Minimap (Tap to Toggle Size!) -->
+    <div id="hud-minimap-wrap" class="glass-bar interactive" title="Tap to Toggle Minimap Zoom">
+      <canvas id="hud-minimap" width="144" height="144"></canvas>
+      <div class="minimap-lbl">TOPO</div>
+    </div>
+
+    <!-- Collapsible 1-Tap 8-Angle Gameplay POV + Cinematic Photo Mode Selector Bar -->
     <div id="pov-drawer" class="glass-bar interactive pov-drawer hidden">
       <button class="chip-btn active" data-pov="tpp">CHASE</button>
       <button class="chip-btn" data-pov="tppFar">WIDE</button>
@@ -608,13 +710,23 @@
       <button class="chip-btn" data-pov="wheel">WHEEL</button>
       <button class="chip-btn" data-pov="drone">DRONE</button>
       <button class="chip-btn" data-pov="orbit">360°</button>
+      <button class="chip-btn accent-active" id="btn-open-photo">📷 PHOTO</button>
     </div>
 
     <div class="hud-bottom">
       <div class="hud-left-cluster interactive">
-        <div class="steer-row">
+        <div class="steer-row" id="steer-buttons-row">
           <button class="drive-btn" id="ctrl-left" aria-label="Steer Left">◀</button>
           <button class="drive-btn" id="ctrl-right" aria-label="Steer Right">▶</button>
+        </div>
+        <div id="ctrl-wheel" class="virtual-wheel hidden" role="slider" aria-label="Virtual Steering Wheel">
+          <svg id="wheel-svg" viewBox="0 0 100 100" fill="none">
+            <circle cx="50" cy="50" r="42" stroke="#ded1b6" stroke-width="8" stroke-opacity="0.88" />
+            <rect x="46" y="4" width="8" height="11" rx="2" fill="#d97a26" />
+            <line x1="12" y1="50" x2="88" y2="50" stroke="#9aa4a0" stroke-width="6" stroke-linecap="round" />
+            <line x1="50" y1="50" x2="50" y2="88" stroke="#9aa4a0" stroke-width="7" stroke-linecap="round" />
+            <circle cx="50" cy="50" r="12" fill="#181e21" stroke="#d97a26" stroke-width="2.5" />
+          </svg>
         </div>
       </div>
 
@@ -633,6 +745,19 @@
             <div class="bar-lbl">FUEL</div>
             <div class="bar-track"><div class="bar-fill fuel" id="hud-fuel-fill" style="width:100%"></div></div>
           </div>
+          <div class="bar-row">
+            <div class="bar-lbl">BOOST</div>
+            <div class="bar-track"><div class="bar-fill boost" id="hud-boost-fill"></div></div>
+          </div>
+        </div>
+        <div class="wheel-telem-col" title="4-Wheel Traction & Pitch/Roll Inclinometer">
+          <div class="wheel-grid">
+            <div class="w-dot" id="w-dot-0"></div>
+            <div class="w-dot" id="w-dot-1"></div>
+            <div class="w-dot" id="w-dot-2"></div>
+            <div class="w-dot" id="w-dot-3"></div>
+          </div>
+          <div id="hud-incline">0° / 0°</div>
         </div>
       </div>
 
@@ -644,6 +769,8 @@
           <button class="chip-btn accent-active" id="btn-winch">WINCH</button>
           <button class="chip-btn accent-active" id="btn-lights">LIGHTS</button>
           <button class="chip-btn accent-active" id="btn-wipers">WIPERS</button>
+          <button class="chip-btn accent-active" id="btn-boost">BOOST</button>
+          <button class="chip-btn" id="btn-horn">HORN</button>
         </div>
         <div class="pedal-row">
           <button class="pedal-btn hb" id="ctrl-handbrake">H-BRK</button>
@@ -651,6 +778,19 @@
           <button class="pedal-btn gas" id="ctrl-gas">GAS</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 2B. CINEMATIC PHOTO MODE OVERLAY (ZERO HUD CLUTTER!) -->
+  <div id="photo-overlay" class="overlay hidden">
+    <div class="glass-bar photo-hint">CINEMATIC PHOTO MODE · DRAG TO ORBIT · PINCH/SCROLL TO ZOOM</div>
+    <div class="glass-bar photo-bar interactive">
+      <button class="chip-btn active" data-wx="day">DAY</button>
+      <button class="chip-btn" data-wx="monsoon">MONSOON</button>
+      <button class="chip-btn" data-wx="golden">SUNSET</button>
+      <button class="chip-btn" data-wx="night">NIGHT</button>
+      <button class="chip-btn active" id="btn-photo-snap">📷 SAVE PNG</button>
+      <button class="chip-btn" id="btn-photo-exit">EXIT PHOTO ✕</button>
     </div>
   </div>
 
@@ -756,9 +896,22 @@
       <div class="modal-head">
         <div>
           <div class="modal-title">EXPEDITION MENU</div>
-          <div class="modal-sub">WEATHER · GRAPHICS · AUDIO · SECTORS</div>
+          <div class="modal-sub">CONTROLS · CONTRACTS · WEATHER · SECTORS</div>
         </div>
         <button class="chip-btn active" id="btn-menu-resume">RESUME ▶</button>
+      </div>
+
+      <div class="modal-section">
+        <div class="ws-section-lbl">STEERING CONTROL MODE</div>
+        <div class="ctrl-row">
+          <button class="chip-btn active" data-steer-mode="buttons">◀ ▶ BUTTONS</button>
+          <button class="chip-btn" data-steer-mode="wheel">◎ VIRTUAL WHEEL</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <div class="ws-section-lbl">SWITCH EXPEDITION CONTRACT</div>
+        <div class="ctrl-row" id="menu-missions"></div>
       </div>
 
       <div class="modal-section">
@@ -796,20 +949,20 @@
       </div>
 
       <div class="modal-actions">
-        <button class="chip-btn" id="btn-menu-restart">RESTART EXPEDITION</button>
+        <button class="chip-btn" id="btn-menu-restart">RESTART MISSION</button>
         <button class="chip-btn" id="btn-menu-workshop">3D WORKSHOP</button>
         <button class="chip-btn" id="btn-menu-lobby">BASECAMP</button>
       </div>
     </div>
   </div>
 
-  <!-- 5. EXPEDITION COMPLETE RESULTS MODAL -->
+  <!-- 5. EXPEDITION COMPLETE / FAILED RESULTS MODAL -->
   <div id="results-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <div class="modal-title">EXPEDITION COMPLETE</div>
-          <div class="modal-sub">EAGLE'S PEAK SUMMIT CONQUERED</div>
+          <div class="modal-title" id="res-title">EXPEDITION COMPLETE</div>
+          <div class="modal-sub" id="res-sub">EAGLE'S PEAK SUMMIT CONQUERED</div>
         </div>
         <div class="credit-pill" id="res-total-credits" style="padding:0;">3,650 CR</div>
       </div>
@@ -820,27 +973,28 @@
           <div class="stat-tile-val" id="res-time">00:00</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-tile-lbl">CHECKPOINTS</div>
+          <div class="stat-tile-lbl">OBJECTIVES</div>
           <div class="stat-tile-val" id="res-checkpoints">7 / 7</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-tile-lbl">SUMMIT BONUS</div>
-          <div class="stat-tile-val accent">+500 CR</div>
+          <div class="stat-tile-lbl">MISSION REWARD</div>
+          <div class="stat-tile-val accent" id="res-reward">+500 CR</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-tile-lbl">EXPLORER XP</div>
-          <div class="stat-tile-val accent">+300 XP</div>
+          <div class="stat-tile-lbl">EXPLORER RANK</div>
+          <div class="stat-tile-val accent" id="res-rank">RANK I · +300 XP</div>
         </div>
       </div>
 
       <div class="modal-actions">
-        <button class="chip-btn active" id="btn-res-freeroam">FREE ROAM</button>
-        <button class="chip-btn" id="btn-res-replay">PLAY AGAIN</button>
+        <button class="chip-btn active" id="btn-res-next">NEXT CONTRACT ▶</button>
+        <button class="chip-btn" id="btn-res-freeroam">FREE ROAM</button>
+        <button class="chip-btn" id="btn-res-replay">REPLAY</button>
         <button class="chip-btn" id="btn-res-workshop">3D WORKSHOP</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./engine3d/main.js?v=20261230d"></script>
+  <script type="module" src="./engine3d/main.js?v=20261230e"></script>
 </body>
 </html>

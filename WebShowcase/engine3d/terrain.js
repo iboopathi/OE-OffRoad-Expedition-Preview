@@ -389,6 +389,7 @@ export class HighlandsWorld {
     await this._buildInstancedForest();
     this._buildVolumetricSunbeams();
     this._buildExpeditionGates();
+    this._buildDiscoveryCrates();
   }
 
   _buildTerrainMesh() {
@@ -1947,6 +1948,64 @@ export class HighlandsWorld {
     });
   }
 
+  _buildDiscoveryCrates() {
+    // 5 Hidden Trail Expedition Relics / Supply Crates across Basecamp, Mud Forest, River Ruins, Cedar Ridge & Eagle's Peak!
+    const crateDefs = [
+      { id: 'relic_radio',   name: 'RADIO RELAY CACHE',      z: 18,  lat: -6.8 },
+      { id: 'relic_logging', name: 'LOGGING CAMP TOOLBOX',   z: 54,  lat:  5.2 },
+      { id: 'relic_river',   name: 'RIVER FORD BEACON',      z: 124, lat: -5.4 },
+      { id: 'relic_bridge',  name: 'CEDAR CANYON RELIC',     z: 194, lat:  5.8 },
+      { id: 'relic_summit',  name: "EAGLE'S PEAK HELI DROP", z: 313, lat: -5.4 },
+    ];
+    const crateGeo = new THREE.BoxGeometry(0.95, 0.62, 0.68);
+    const bandGeo = new THREE.BoxGeometry(0.99, 0.14, 0.72);
+    const haloGeo = new THREE.TorusGeometry(0.75, 0.045, 8, 22);
+    haloGeo.rotateX(Math.PI / 2);
+
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x3b4e34, roughness: 0.56, metalness: 0.32 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xe69524, emissive: 0xb85e0e, emissiveIntensity: 0.85, roughness: 0.35, metalness: 0.4 });
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffc048, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending });
+    const doneHaloMat = new THREE.MeshBasicMaterial({ color: 0x5ec97e, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending });
+
+    this.discoveryCrates = crateDefs.map((cd, idx) => {
+      const wx = trailCenterX(cd.z) + cd.lat;
+      const wy = baseTerrainHeight(wx, cd.z);
+      const grp = new THREE.Group();
+      grp.name = `DiscoveryCrate_${cd.id}`;
+      grp.position.set(wx, wy, cd.z);
+
+      const box = new THREE.Mesh(crateGeo, crateMat);
+      box.position.y = 0.32;
+      box.castShadow = true;
+      box.receiveShadow = true;
+      const band = new THREE.Mesh(bandGeo, bandMat);
+      band.position.y = 0.42;
+      const halo = new THREE.Mesh(haloGeo, haloMat.clone());
+      halo.position.y = 0.92;
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.18, 2.4, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffb844, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+      );
+      beacon.position.y = 1.65;
+      grp.add(box, band, halo, beacon);
+      this.group.add(grp);
+
+      return {
+        idx,
+        id: cd.id,
+        name: cd.name,
+        x: wx,
+        z: cd.z,
+        collected: false,
+        group: grp,
+        halo,
+        beacon,
+        doneHaloMat,
+        activeHaloMat: halo.material,
+      };
+    });
+  }
+
   setQualityTier(tier) {
     this._lastQualityTier = tier;
     const shadowCast = tier !== 'LOW';
@@ -1980,7 +2039,7 @@ export class HighlandsWorld {
         sp.material.opacity = 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(t * 1.7 + sp.userData.phase));
       }
     }
-    // Animate Summit Radar Dish, Aviation Tower Beacons, Campfire Flicker & Drifting Valley Cloud Banks!
+    // Animate Summit Radar Dish, Aviation Tower Beacons, Campfire Flicker, Valley Clouds & Discovery Crates!
     if (!isWorkshop && dt > 0) {
       if (this.radarDish) this.radarDish.rotation.y += dt * 0.85;
       const pulse = 0.4 + 2.4 * (0.5 + 0.5 * Math.sin(t * 3.6));
@@ -1992,6 +2051,17 @@ export class HighlandsWorld {
       }
       for (const cl of this.valleyClouds) {
         cl.position.x = cl.userData.baseX + Math.sin(t * cl.userData.speed + cl.userData.phase) * 14.0;
+      }
+      if (this.discoveryCrates) {
+        for (const cr of this.discoveryCrates) {
+          if (!cr.collected) {
+            cr.halo.rotation.z = t * 1.8 + cr.idx;
+            cr.halo.position.y = 0.92 + Math.sin(t * 2.8 + cr.idx) * 0.14;
+            cr.beacon.visible = true;
+          } else {
+            cr.beacon.visible = false;
+          }
+        }
       }
     }
     if (this.forestMotes && this.forestMotes.visible && dt > 0 && !isWorkshop) {
