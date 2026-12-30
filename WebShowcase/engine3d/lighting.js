@@ -11,69 +11,69 @@ export const ENV_PRESETS = {
   day: {
     label: 'DAYLIGHT',
     hdri: 'quarry_01_1k.hdr',
-    sunElev: 31,
+    sunElev: 32,
     sunAzim: 52,
-    sunColor: 0xfff2dc,
-    sunIntensity: 2.55,
-    hemiSky: 0x90b4ca,
-    hemiGround: 0x2c2a21,
-    hemiIntensity: 0.56,
-    fogColor: 0x8ea2ae,
-    fogDensity: 0.0056,
-    exposure: 0.94,
-    bgIntensity: 0.84,
-    envIntensity: 0.72,
-    cloudDarkness: 0.14,
+    sunColor: 0xfff3de,
+    sunIntensity: 2.75,
+    hemiSky: 0x9ac0d8,
+    hemiGround: 0x312f24,
+    hemiIntensity: 0.64,
+    fogColor: 0x98b0be,
+    fogDensity: 0.0023,
+    exposure: 0.96,
+    bgIntensity: 0.88,
+    envIntensity: 0.80,
+    cloudDarkness: 0.12,
   },
   monsoon: {
     label: 'MONSOON STORM',
     hdri: 'quarry_01_1k.hdr',
     sunElev: 24,
     sunAzim: 58,
-    sunColor: 0xc2d4e0,
-    sunIntensity: 1.45,
-    hemiSky: 0x5f7482,
-    hemiGround: 0x1b1e19,
-    hemiIntensity: 0.62,
-    fogColor: 0x4b5c64,
-    fogDensity: 0.0110,
-    exposure: 0.90,
-    bgIntensity: 0.56,
-    envIntensity: 0.62,
-    cloudDarkness: 0.72,
+    sunColor: 0xc6d8e4,
+    sunIntensity: 1.55,
+    hemiSky: 0x657b8a,
+    hemiGround: 0x1e221c,
+    hemiIntensity: 0.66,
+    fogColor: 0x52656f,
+    fogDensity: 0.0056,
+    exposure: 0.92,
+    bgIntensity: 0.58,
+    envIntensity: 0.65,
+    cloudDarkness: 0.70,
   },
   golden: {
     label: 'GOLDEN HOUR',
     hdri: 'spruit_sunrise_1k.hdr',
     sunElev: 17,
     sunAzim: 64,
-    sunColor: 0xffb268,
-    sunIntensity: 2.65,
-    hemiSky: 0x98826e,
-    hemiGround: 0x2a2117,
-    hemiIntensity: 0.50,
-    fogColor: 0x8e745e,
-    fogDensity: 0.0060,
-    exposure: 0.95,
-    bgIntensity: 0.86,
-    envIntensity: 0.75,
-    cloudDarkness: 0.26,
+    sunColor: 0xffb66c,
+    sunIntensity: 2.85,
+    hemiSky: 0xa48c76,
+    hemiGround: 0x2e2418,
+    hemiIntensity: 0.56,
+    fogColor: 0x9a7d64,
+    fogDensity: 0.0025,
+    exposure: 0.97,
+    bgIntensity: 0.88,
+    envIntensity: 0.82,
+    cloudDarkness: 0.24,
   },
   night: {
     label: 'NIGHT TRAIL',
     hdri: 'moonless_golf_1k.hdr',
     sunElev: 28,
     sunAzim: 215,
-    sunColor: 0x6c94c8,
-    sunIntensity: 0.30,
-    hemiSky: 0x162438,
-    hemiGround: 0x080b0e,
-    hemiIntensity: 0.24,
-    fogColor: 0x091018,
-    fogDensity: 0.012,
+    sunColor: 0x7098cc,
+    sunIntensity: 0.34,
+    hemiSky: 0x18283e,
+    hemiGround: 0x090c10,
+    hemiIntensity: 0.28,
+    fogColor: 0x0a121b,
+    fogDensity: 0.0066,
     exposure: 0.96,
-    bgIntensity: 0.75,
-    envIntensity: 0.42,
+    bgIntensity: 0.78,
+    envIntensity: 0.44,
     cloudDarkness: 0.84,
   },
   workshop: {
@@ -81,16 +81,16 @@ export const ENV_PRESETS = {
     hdri: 'quarry_01_1k.hdr',
     sunElev: 48,
     sunAzim: 42,
-    sunColor: 0xfff4e4,
-    sunIntensity: 0.95,
-    hemiSky: 0xd8d2c8,
-    hemiGround: 0x262422,
-    hemiIntensity: 0.58,
+    sunColor: 0xfff5e8,
+    sunIntensity: 1.05,
+    hemiSky: 0xdcd6cc,
+    hemiGround: 0x292724,
+    hemiIntensity: 0.62,
     fogColor: 0x16181a,
-    fogDensity: 0.0005,
-    exposure: 0.94,
-    bgIntensity: 0.15,
-    envIntensity: 0.26,
+    fogDensity: 0.0003,
+    exposure: 0.96,
+    bgIntensity: 0.16,
+    envIntensity: 0.38,
     cloudDarkness: 0.0,
   },
 };
@@ -104,18 +104,18 @@ export class HighlandsLighting {
     this.rgbeLoader = new RGBELoader();
     this.hdriCache = new Map();
 
-    // Physical Directional Sun / Moon with crisp soft PCF shadows
-    this.sunLight = new THREE.DirectionalLight(0xfff0d8, 2.15);
+    // Physical Directional Sun / Moon with crisp soft PCF shadows across wider trail & tall cedars!
+    this.sunLight = new THREE.DirectionalLight(0xfff0d8, 2.35);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 140;
-    const d = 32;
+    this.sunLight.shadow.camera.far = 175;
+    const d = 42;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.00045;
     this.sunLight.shadow.normalBias = 0.04;
     this.sunTarget = new THREE.Object3D();
     scene.add(this.sunTarget);
@@ -123,16 +123,16 @@ export class HighlandsLighting {
     scene.add(this.sunLight);
 
     // Hemisphere indirect sky/ground bounce
-    this.hemiLight = new THREE.HemisphereLight(0x8db2c8, 0x333024, 0.58);
+    this.hemiLight = new THREE.HemisphereLight(0x96bcd4, 0x353226, 0.64);
     scene.add(this.hemiLight);
 
     // Sky kept hidden in favor of true photographic Poly Haven CC0 HDRI skies (zero nuclear HDR blowout!)
     this.sky = new Sky();
-    this.sky.scale.setScalar(600);
+    this.sky.scale.setScalar(1200);
     this.sky.visible = false;
     scene.add(this.sky);
 
-    // Volumetric Procedural Cloud Dome (layered fBm clouds drifting gently across HDRI sky!)
+    // Volumetric Procedural Cloud Dome spanning 960m beyond the extended mountain ranges!
     this._buildCloudDome();
 
     // 3D World-Space Falling Rain Particles (stays OUTSIDE vehicle cabin!)
@@ -146,7 +146,7 @@ export class HighlandsLighting {
   }
 
   _buildCloudDome() {
-    const geom = new THREE.SphereGeometry(420, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.48);
+    const geom = new THREE.SphereGeometry(960, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.48);
     this.cloudUniforms = {
       uTime: { value: 0 },
       uSunDir: { value: new THREE.Vector3(0.4, 0.5, 0.6) },

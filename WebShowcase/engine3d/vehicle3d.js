@@ -1,10 +1,11 @@
-// OFFROAD: EXPEDITION — Real 3D TRAIL SCOUT 4x4 Controller, 6-DOF 4-Wheel Independent Suspension Physics,
-// Live Render-to-Texture Mirrors, Dynamic Windshield Rain-Wiper Mask, Optical SpotLight Headlights & Physics VFX.
+// OFFROAD: EXPEDITION — Real 3D Modern Off-Road Vehicle Fleet (Apex Scout 4x4, Raptor Pro 4x4, Titan Hauler HD),
+// 6-DOF 4-Wheel Independent Suspension Physics, Deep User Customizer, Live RTT Mirrors, Rain Wipers & VFX.
 
 import * as THREE from 'three';
-import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230c';
+import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230d';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
+const VEH_BASE = '../Assets/_Project/Art/Vehicles/';
 
 function loadTex(loader, path, isColor = false, repeat = 1) {
   const t = loader.load(path);
@@ -16,13 +17,102 @@ function loadTex(loader, path, isColor = false, repeat = 1) {
   return t;
 }
 
+export const VEHICLE_CATALOG = [
+  {
+    id: 'scout',
+    name: 'APEX SCOUT 4×4',
+    shortName: 'APEX SCOUT',
+    subtitle: 'MODERN EXPEDITION SUV · BALANCED 4×4',
+    glb: 'trail_scout_4x4.glb',
+    mass: 2150,
+    baseTorque: 480,
+    maxSpeed: 23.0,
+    baseWheelRadius: 0.44,
+    halfTrack: 0.84,
+    axleZ: 1.34,
+    cockpitY: 1.50,
+    hoodY: 1.62,
+    bumperZ: 2.38,
+    roofY: 2.02,
+    frontLightZ: 2.16,
+    frontLightX: 0.67,
+  },
+  {
+    id: 'raptor',
+    name: 'RAPTOR PRO 4×4',
+    shortName: 'RAPTOR PRO',
+    subtitle: 'WIDEBODY BAJA PICKUP · HIGH TORQUE & SPEED',
+    glb: 'mountain_pro_4x4.glb',
+    mass: 2380,
+    baseTorque: 575,
+    maxSpeed: 26.5,
+    baseWheelRadius: 0.45,
+    halfTrack: 0.90,
+    axleZ: 1.48,
+    cockpitY: 1.52,
+    hoodY: 1.66,
+    bumperZ: 2.54,
+    roofY: 2.04,
+    frontLightZ: 2.32,
+    frontLightX: 0.75,
+  },
+  {
+    id: 'hauler',
+    name: 'TITAN HAULER HD',
+    shortName: 'TITAN HAULER',
+    subtitle: 'ARMORED 4×4² CRAWLER · EXTREME CLEARANCE',
+    glb: 'rock_hauler_hd.glb',
+    mass: 2740,
+    baseTorque: 660,
+    maxSpeed: 21.5,
+    baseWheelRadius: 0.47,
+    halfTrack: 0.92,
+    axleZ: 1.44,
+    cockpitY: 1.61,
+    hoodY: 1.74,
+    bumperZ: 2.46,
+    roofY: 2.14,
+    frontLightZ: 2.22,
+    frontLightX: 0.70,
+  },
+];
+
 export const PAINT_FINISHES = [
-  { id: 'forest',   name: 'HIGHLAND OLIVE',   hex: 0x3b5234, metal: 0.30, rough: 0.24 },
-  { id: 'sand',     name: 'SAHYADRI SAND',    hex: 0xa69474, metal: 0.22, rough: 0.28 },
-  { id: 'graphite', name: 'GRAPHITE SLATE',   hex: 0x2c3338, metal: 0.48, rough: 0.20 },
-  { id: 'terracotta', name: 'LATERITE RUST',  hex: 0x8c3c24, metal: 0.35, rough: 0.26 },
-  { id: 'glacier',  name: 'SUMMIT WHITE',     hex: 0xd4d8d4, metal: 0.16, rough: 0.22 },
-  { id: 'cobalt',   name: 'MONSOON BLUE',     hex: 0x254866, metal: 0.46, rough: 0.20 },
+  { id: 'forest',     name: 'HIGHLAND OLIVE',  hex: 0x3b5234, metal: 0.30, rough: 0.24 },
+  { id: 'sand',       name: 'SAHYADRI SAND',   hex: 0xa69474, metal: 0.22, rough: 0.28 },
+  { id: 'graphite',   name: 'GRAPHITE SLATE',  hex: 0x2c3338, metal: 0.48, rough: 0.20 },
+  { id: 'terracotta', name: 'LATERITE RUST',   hex: 0x8c3c24, metal: 0.35, rough: 0.26 },
+  { id: 'glacier',    name: 'SUMMIT WHITE',    hex: 0xd4d8d4, metal: 0.16, rough: 0.22 },
+  { id: 'cobalt',     name: 'MONSOON BLUE',    hex: 0x254866, metal: 0.46, rough: 0.20 },
+  { id: 'amber',      name: 'BAJA AMBER',      hex: 0xc96b1c, metal: 0.38, rough: 0.22 },
+  { id: 'obsidian',   name: 'STEALTH BLACK',   hex: 0x16191c, metal: 0.56, rough: 0.18 },
+];
+
+export const FINISH_TYPES = [
+  { id: 'gloss',    name: 'GLOSS',    clearcoat: 1.0,  ccRough: 0.12, metalMult: 1.0,  roughOverride: 0.20 },
+  { id: 'metallic', name: 'METALLIC', clearcoat: 0.92, ccRough: 0.16, metalMult: 1.8,  roughOverride: 0.24 },
+  { id: 'satin',    name: 'SATIN',    clearcoat: 0.32, ccRough: 0.36, metalMult: 1.15, roughOverride: 0.44 },
+  { id: 'matte',    name: 'MATTE',    clearcoat: 0.0,  ccRough: 0.85, metalMult: 0.35, roughOverride: 0.78 },
+];
+
+export const ACCENT_COLORS = [
+  { id: 'crimson', name: 'CRIMSON',  hex: '#d83218' },
+  { id: 'amber',   name: 'BAJA ORG', hex: '#eb861a' },
+  { id: 'lime',    name: 'ACID GRN', hex: '#76c828' },
+  { id: 'cyan',    name: 'GLACIER',  hex: '#20b6d8' },
+  { id: 'gold',    name: 'GOLD',     hex: '#dca528' },
+];
+
+export const ENGINE_TUNES = [
+  { id: 'stock',  name: 'TRAIL',     torqueMult: 1.00, speedMult: 1.00 },
+  { id: 'stage1', name: 'STAGE 1',   torqueMult: 1.18, speedMult: 1.10 },
+  { id: 'baja',   name: 'BAJA PRO',  torqueMult: 1.35, speedMult: 1.22 },
+];
+
+export const SUSPENSION_TUNES = [
+  { id: 'soft',     name: 'SOFT CRAWL', springK: 31000, damperC: 5400 },
+  { id: 'balanced', name: 'BALANCED',   springK: 38000, damperC: 6400 },
+  { id: 'stiff',    name: 'BAJA STIFF', springK: 47000, damperC: 7600 },
 ];
 
 export const RIM_FINISHES = [
@@ -43,6 +133,12 @@ export class OffroadVehicle3D {
     this.root.name = 'TrailScout_VehicleRoot';
     scene.add(this.root);
 
+    this.vehicleId = 'scout';
+    this.spec = VEHICLE_CATALOG[0];
+    this.modelCache = new Map();
+    this.materialsReady = false;
+    this.hoodMeshes = [];
+
     // 6-DOF 3D Rigid-Body Physical State (ZERO auto-steering, ZERO invisible trail centering!)
     this.pos = new THREE.Vector3(trailCenterX(0), 2.35, 0);
     this.vel = new THREE.Vector3(0, 0, 0);
@@ -54,14 +150,19 @@ export class OffroadVehicle3D {
     this.rollRate = 0;
 
     // Drivetrain, Tires, Fuel, Thermal & Mechanical State
-    this.mass = 2150; // kg
-    this.wheelRadius = 0.44; // 35" MT tire
-    this.baseRestTravel = 0.28; // matches 0.14m static sag -> flush wheel-arch rest at y=0.44!
-    this.liftHeight = 0.0; // Workshop upgrade (+0.09m lifted suspension)
-    this.steerAngle = 0; // current front wheel steer radians
+    this.mass = this.spec.mass;
+    this.baseTorque = this.spec.baseTorque;
+    this.maxSpeed = this.spec.maxSpeed;
+    this.baseWheelRadius = this.spec.baseWheelRadius;
+    this.wheelRadius = this.spec.baseWheelRadius;
+    this.baseHalfTrack = this.spec.halfTrack;
+    this.axleZ = this.spec.axleZ;
+    this.baseRestTravel = 0.28;
+    this.liftHeight = 0.0;
+    this.steerAngle = 0;
     this.wheelSpin = 0;
     this.rpm = 820;
-    this.gear = 1; // -1=R, 1..5
+    this.gear = 1;
     this.speedMps = 0;
     this.reverseHoldTimer = 0;
     this.onCollision = null;
@@ -82,12 +183,11 @@ export class OffroadVehicle3D {
     this.currentZone = 'Highlands Basecamp';
     this.submergedDepth = 0;
 
-    // 4 independent wheel telemetry slots (FL, FR, RL, RR — exact equilibrium at wheel hub y=0.44!)
     this.wheelOffsets = [
-      new THREE.Vector3( 0.84, 0.58,  1.34), // FL (+X is driver left)
-      new THREE.Vector3(-0.84, 0.58,  1.34), // FR
-      new THREE.Vector3( 0.84, 0.58, -1.34), // RL
-      new THREE.Vector3(-0.84, 0.58, -1.34), // RR
+      new THREE.Vector3( 0.84, 0.58,  1.34),
+      new THREE.Vector3(-0.84, 0.58,  1.34),
+      new THREE.Vector3( 0.84, 0.58, -1.34),
+      new THREE.Vector3(-0.84, 0.58, -1.34),
     ];
     this.wheelState = this.wheelOffsets.map(() => ({
       compression: 0.50,
@@ -98,10 +198,21 @@ export class OffroadVehicle3D {
       dropY: 0.44,
     }));
 
-    // Real 3D Workshop Upgrades State
+    // Real 3D Workshop Upgrades & Deep User Customizer State!
     this.upgrades = {
-      paint: 'forest',
+      vehicleId: 'scout',
+      paint: 'sand',
+      customPaintHex: null,
+      paintFinish: 'gloss',
+      hoodStyle: 'stripe',
+      accentHex: '#d83218',
       rim: 'gunmetal',
+      customLift: 0.0,
+      tireScale: 1.0,
+      trackStance: 0.0,
+      windowTint: 0.42,
+      engineTune: 'stock',
+      suspTune: 'balanced',
       bumperHeavy: true,
       winch: true,
       snorkel: true,
@@ -123,7 +234,7 @@ export class OffroadVehicle3D {
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
     });
-    this.mirrorCamera = new THREE.PerspectiveCamera(62, 2.0, 0.3, 140);
+    this.mirrorCamera = new THREE.PerspectiveCamera(62, 2.0, 0.3, 180);
     this.mirrorFrameCounter = 0;
 
     // Dynamic Windshield Rain-Droplet Mask wiped by 3D wiper blades!
@@ -134,7 +245,7 @@ export class OffroadVehicle3D {
     this.windshieldTex = new THREE.CanvasTexture(this.windshieldCanvas);
     this.windshieldDrops = [];
 
-    // Physics-Driven 3D Particle Pool (non-circular organic dust puffs & jagged mud/water clumps!)
+    // Physics-Driven 3D Particle Pool
     this.particles = [];
     this.maxParticles = 140;
     this.particleGroup = new THREE.Group();
@@ -151,17 +262,55 @@ export class OffroadVehicle3D {
     scene.add(this.winchLine);
   }
 
-  async load() {
-    const gltf = await this.gltfLoader.loadAsync('../Assets/_Project/Art/Vehicles/trail_scout_4x4.glb');
-    this.model = gltf.scene;
-    this.root.add(this.model);
+  _makeInfotainmentTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0c1614';
+    ctx.fillRect(0, 0, 512, 256);
+    // Crisp dark topo contour grid
+    ctx.strokeStyle = 'rgba(82, 194, 146, 0.24)';
+    ctx.lineWidth = 2;
+    for (let x = 24; x < 512; x += 48) { ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x, 244); ctx.stroke(); }
+    for (let y = 24; y < 256; y += 48) { ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(500, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(222, 209, 182, 0.32)';
+    for (let r = 34; r <= 120; r += 28) {
+      ctx.beginPath(); ctx.ellipse(180, 130, r * 1.3, r * 0.72, 0.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Glowing amber trail route
+    ctx.strokeStyle = '#e08a2e';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(42, 224); ctx.bezierCurveTo(130, 165, 220, 150, 310, 62);
+    ctx.stroke();
+    // Right-side digital off-road telemetry card
+    ctx.fillStyle = 'rgba(18, 28, 26, 0.90)';
+    ctx.fillRect(334, 18, 162, 220);
+    ctx.strokeStyle = '#52d197';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(334, 18, 162, 220);
+    ctx.fillStyle = '#52d197';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText('TRAIL NAV', 352, 46);
+    ctx.fillStyle = '#f0e6d2';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('4×4 ACTIVE', 352, 82);
+    ctx.fillStyle = '#e08a2e';
+    ctx.fillText('PITCH: 0°', 352, 118);
+    ctx.fillText('ROLL:  0°', 352, 148);
+    ctx.fillStyle = '#9ac8b4';
+    ctx.font = '14px monospace';
+    ctx.fillText('ELEV 1,420M', 352, 188);
+    ctx.fillText('GPS LOCK OK', 352, 214);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
 
-    // Index named articulated nodes from our sculpted .glb
-    this.model.traverse((obj) => {
-      if (obj.name) this.nodes[obj.name] = obj;
-    });
+  _initSharedMaterials() {
+    if (this.materialsReady) return;
+    this.materialsReady = true;
 
-    // Bake & bind real 1024x1024 photographic PBR textures onto every automotive & cockpit material!
     const tTireAlb = loadTex(this.texLoader, TEX_BASE + 'tire_tread_albedo.png', true, 1);
     const tTireNrm = loadTex(this.texLoader, TEX_BASE + 'tire_tread_normal.png', false, 1);
     const tTireRgh = loadTex(this.texLoader, TEX_BASE + 'tire_tread_roughness.png', false, 1);
@@ -185,7 +334,6 @@ export class OffroadVehicle3D {
 
     const tMetalNrm = loadTex(this.texLoader, TEX_BASE + 'brushed_metal_normal.png', false, 3);
     const tMetalRgh = loadTex(this.texLoader, TEX_BASE + 'brushed_metal_roughness.png', false, 3);
-
     const tMudMask  = loadTex(this.texLoader, TEX_BASE + 'vehicle_mud_splatter.png', true, 1);
 
     const tGaugeSpd  = loadTex(this.texLoader, TEX_BASE + 'cockpit_gauge_speed.png', true, 1);
@@ -237,43 +385,57 @@ export class OffroadVehicle3D {
       };
     };
 
-    // Clearcoat Automotive Paint with dynamic height-masked mud accumulation & rain wetness!
     this.bodyPaintMat = new THREE.MeshPhysicalMaterial({
       color: 0xd6d0be,
-      metalness: 0.20,
-      roughness: 0.28,
+      metalness: 0.28,
+      roughness: 0.22,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.14,
+      clearcoatRoughness: 0.12,
       normalMap: tMetalNrm,
-      normalScale: new THREE.Vector2(0.08, 0.08),
-      envMapIntensity: 1.32,
+      normalScale: new THREE.Vector2(0.07, 0.07),
+      envMapIntensity: 1.38,
     });
     injectMudWetnessShader(this.bodyPaintMat, false);
 
-    // Photographic Weathered Striped Expedition Hood Livery (IMG_4315 Ivory/Red/Charcoal stripes!)
     this.hoodLiveryMat = new THREE.MeshPhysicalMaterial({
       map: tHoodAlb,
       normalMap: tHoodNrm,
       normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: tHoodRgh,
-      roughness: 0.42,
-      metalness: 0.16,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 1.25,
+      roughness: 0.38,
+      metalness: 0.18,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.20,
+      envMapIntensity: 1.28,
     });
     injectMudWetnessShader(this.hoodLiveryMat, true);
 
     this.rimMat = new THREE.MeshStandardMaterial({
       color: 0x42474a,
       metalness: 0.88,
-      roughness: 0.28,
+      roughness: 0.26,
       normalMap: tMetalNrm,
       normalScale: new THREE.Vector2(0.22, 0.22),
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.45,
     });
 
-    const tireMat = new THREE.MeshStandardMaterial({
+    this.accentMat = new THREE.MeshStandardMaterial({
+      color: 0xd83218,
+      metalness: 0.42,
+      roughness: 0.30,
+      envMapIntensity: 1.25,
+    });
+
+    this.skidAluminumMat = new THREE.MeshStandardMaterial({
+      color: 0xb6bcc2,
+      metalness: 0.90,
+      roughness: 0.28,
+      normalMap: tMetalNrm,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      envMapIntensity: 1.35,
+    });
+
+    this.tireMat = new THREE.MeshStandardMaterial({
       map: tTireAlb,
       normalMap: tTireNrm,
       normalScale: new THREE.Vector2(1.5, 1.5),
@@ -283,7 +445,7 @@ export class OffroadVehicle3D {
       metalness: 0.02,
     });
 
-    const leatherMat = new THREE.MeshStandardMaterial({
+    this.leatherMat = new THREE.MeshStandardMaterial({
       map: tLeathAlb,
       normalMap: tLeathNrm,
       normalScale: new THREE.Vector2(1.1, 1.1),
@@ -292,8 +454,7 @@ export class OffroadVehicle3D {
       metalness: 0.0,
     });
 
-    // Photographic Chipped Olive-Green Painted Steel Dash (IMG_4315 signature cockpit look!)
-    const dashMetalMat = new THREE.MeshStandardMaterial({
+    this.dashMetalMat = new THREE.MeshStandardMaterial({
       map: tDashAlb,
       normalMap: tDashNrm,
       normalScale: new THREE.Vector2(0.85, 0.85),
@@ -303,7 +464,7 @@ export class OffroadVehicle3D {
       envMapIntensity: 0.85,
     });
 
-    const jerrycanMat = new THREE.MeshStandardMaterial({
+    this.jerrycanMat = new THREE.MeshStandardMaterial({
       color: 0x8e2116,
       normalMap: tDashNrm,
       normalScale: new THREE.Vector2(0.35, 0.35),
@@ -311,16 +472,26 @@ export class OffroadVehicle3D {
       metalness: 0.28,
     });
 
-    const steelMat = new THREE.MeshStandardMaterial({
+    this.steelMat = new THREE.MeshStandardMaterial({
       color: 0x24282b,
       normalMap: tMetalNrm,
       normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: tMetalRgh,
-      roughness: 0.44,
+      roughness: 0.42,
       metalness: 0.78,
     });
 
-    // Live Render-to-Texture Reflective Mirror Material (DoubleSide guarantees rear-facing mirror planes are NEVER culled!)
+    this.windowGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x10181d,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.06,
+      metalness: 0.14,
+      clearcoat: 1.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
     this.mirrorRT.texture.wrapS = THREE.RepeatWrapping;
     this.mirrorRT.texture.repeat.x = -1;
     this.mirrorRT.texture.offset.x = 1;
@@ -330,7 +501,6 @@ export class OffroadVehicle3D {
       side: THREE.DoubleSide,
     });
 
-    // Dynamic Windshield Glass with Rain-Droplet Mask!
     this.windshieldMat = new THREE.MeshPhysicalMaterial({
       color: 0x9ab4be,
       transparent: true,
@@ -338,23 +508,37 @@ export class OffroadVehicle3D {
       roughness: 0.08,
       metalness: 0.05,
       clearcoat: 1.0,
-      alphaMap: null,
       map: this.windshieldTex,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
 
     this.headlightEmissiveMat = new THREE.MeshStandardMaterial({
-      color: 0xfff4d6,
-      emissive: 0xffe4a8,
-      emissiveIntensity: 0.3,
-      roughness: 0.12,
+      color: 0xfff6e2,
+      emissive: 0xffe8b8,
+      emissiveIntensity: 0.4,
+      roughness: 0.10,
+    });
+    this.drlEmissiveMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f9ff,
+      emissive: 0xdceeff,
+      emissiveIntensity: 1.65,
+      roughness: 0.08,
     });
     this.taillightEmissiveMat = new THREE.MeshStandardMaterial({
       color: 0x8a100c,
-      emissive: 0xd81810,
-      emissiveIntensity: 0.25,
+      emissive: 0xe61a10,
+      emissiveIntensity: 0.45,
+      roughness: 0.16,
+    });
+    const infoTex = this._makeInfotainmentTexture();
+    this.infotainmentMat = new THREE.MeshStandardMaterial({
+      map: infoTex,
+      emissiveMap: infoTex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.82,
       roughness: 0.18,
+      side: THREE.DoubleSide,
     });
 
     this.gaugeMats = [
@@ -364,31 +548,7 @@ export class OffroadVehicle3D {
       new THREE.MeshStandardMaterial({ map: tGaugeTmp, emissiveMap: tGaugeTmp, emissive: 0xffe8c2, emissiveIntensity: 0.42, roughness: 0.28, side: THREE.DoubleSide }),
     ];
 
-    this.model.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      const mn = o.material ? o.material.name : '';
-      if (mn === 'Mat_BodyPaint') o.material = this.bodyPaintMat;
-      else if (mn === 'Mat_HoodLivery') o.material = this.hoodLiveryMat;
-      else if (mn === 'Mat_AlloyRim') o.material = this.rimMat;
-      else if (mn === 'Mat_TireRubber') o.material = tireMat;
-      else if (mn === 'Mat_LeatherDark') o.material = leatherMat;
-      else if (mn === 'Mat_DashPainted') o.material = dashMetalMat;
-      else if (mn === 'Mat_JerrycanRed') o.material = jerrycanMat;
-      else if (mn === 'Mat_SteelArmor' || mn === 'Mat_ChassisIron') o.material = steelMat;
-      else if (mn === 'Mat_MirrorGlass') { o.material = this.mirrorMat; o.castShadow = false; }
-      else if (mn === 'Mat_WindshieldGlass') { o.material = this.windshieldMat; o.castShadow = false; }
-      else if (mn === 'Mat_WindowGlass') { o.castShadow = false; }
-      else if (mn === 'Mat_HeadlightEmissive') o.material = this.headlightEmissiveMat;
-      else if (mn === 'Mat_TaillightEmissive') o.material = this.taillightEmissiveMat;
-      else if (mn === 'Mat_GaugeSpeed') o.material = this.gaugeMats[0];
-      else if (mn === 'Mat_GaugeRpm') o.material = this.gaugeMats[1];
-      else if (mn === 'Mat_GaugeFuel') o.material = this.gaugeMats[2];
-      else if (mn === 'Mat_GaugeTemp') o.material = this.gaugeMats[3];
-    });
-
-    // Grounded soft contact shadow decal directly beneath chassis so the truck NEVER floats visually!
+    // Grounded soft contact shadow decal directly beneath chassis
     const shCanvas = document.createElement('canvas');
     shCanvas.width = 128; shCanvas.height = 256;
     const sctx = shCanvas.getContext('2d');
@@ -400,54 +560,128 @@ export class OffroadVehicle3D {
     sctx.fillRect(0, 0, 128, 256);
     const shTex = new THREE.CanvasTexture(shCanvas);
     this.contactShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.55, 5.1),
+      new THREE.PlaneGeometry(2.65, 5.25),
       new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.78 })
     );
     this.contactShadow.rotation.x = -Math.PI / 2;
     this.contactShadow.position.y = 0.04;
     this.root.add(this.contactShadow);
 
-    // Real Optical Headlight SpotLights + Subtle Volumetric Atmospheric Beam Cones!
-    this._setupHeadlights();
-
-    // Initialize Physics-Driven 3D Particle Pool (organic dust puffs + jagged mud clumps!)
     this._setupParticlePool();
+  }
 
-    // Apply initial upgrades & place at Basecamp trailhead
-    this.applyUpgrades();
+  _bindMaterialsOnScene(sceneRoot) {
+    const hoodMeshes = [];
+    sceneRoot.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      const mn = o.material ? o.material.name : '';
+      if (mn === 'Mat_BodyPaint') o.material = this.bodyPaintMat;
+      else if (mn === 'Mat_HoodLivery') { o.material = this.hoodLiveryMat; hoodMeshes.push(o); }
+      else if (mn === 'Mat_AlloyRim') o.material = this.rimMat;
+      else if (mn === 'Mat_TireRubber') o.material = this.tireMat;
+      else if (mn === 'Mat_LeatherDark') o.material = this.leatherMat;
+      else if (mn === 'Mat_DashPainted') o.material = this.dashMetalMat;
+      else if (mn === 'Mat_JerrycanRed') o.material = this.jerrycanMat;
+      else if (mn === 'Mat_SteelArmor' || mn === 'Mat_ChassisIron') o.material = this.steelMat;
+      else if (mn === 'Mat_SkidAluminum') o.material = this.skidAluminumMat;
+      else if (mn === 'Mat_BrakeCaliper' || mn === 'Mat_CoilSpring' || mn === 'Mat_ShackleRed') o.material = this.accentMat;
+      else if (mn === 'Mat_MirrorGlass') { o.material = this.mirrorMat; o.castShadow = false; }
+      else if (mn === 'Mat_WindshieldGlass') { o.material = this.windshieldMat; o.castShadow = false; }
+      else if (mn === 'Mat_WindowGlass') { o.material = this.windowGlassMat; o.castShadow = false; }
+      else if (mn === 'Mat_HeadlightEmissive') o.material = this.headlightEmissiveMat;
+      else if (mn === 'Mat_DRLWhite') o.material = this.drlEmissiveMat;
+      else if (mn === 'Mat_TaillightEmissive') o.material = this.taillightEmissiveMat;
+      else if (mn === 'Mat_InfotainmentScreen') { o.material = this.infotainmentMat; o.castShadow = false; }
+      else if (mn === 'Mat_GaugeSpeed') o.material = this.gaugeMats[0];
+      else if (mn === 'Mat_GaugeRpm') o.material = this.gaugeMats[1];
+      else if (mn === 'Mat_GaugeFuel') o.material = this.gaugeMats[2];
+      else if (mn === 'Mat_GaugeTemp') o.material = this.gaugeMats[3];
+    });
+    return hoodMeshes;
+  }
+
+  async load(vehicleId = 'scout') {
+    this._initSharedMaterials();
+    await this.loadModel(vehicleId);
     this.placeAt(trailCenterX(0), 0, 0);
   }
 
-  _setupHeadlights() {
-    this.spotLights = [];
-    this.volumetricCones = [];
-    const bodyRoot = this.nodes['Chassis_Body_Group'] || this.model;
+  async loadModel(vehicleId = 'scout') {
+    const spec = VEHICLE_CATALOG.find((v) => v.id === vehicleId) || VEHICLE_CATALOG[0];
+    this.vehicleId = spec.id;
+    this.spec = spec;
+    this.upgrades.vehicleId = spec.id;
 
-    // Left & Right Optical Headlight SpotLights from recessed parabolic reflectors (ZERO fake cones!)
+    // Detach previous active vehicle model cleanly (cached for instant re-switch!)
+    if (this.model && this.model.parent === this.root) {
+      this.root.remove(this.model);
+    }
+
+    let entry = this.modelCache.get(spec.id);
+    if (!entry) {
+      const gltf = await this.gltfLoader.loadAsync(VEH_BASE + spec.glb);
+      const model = gltf.scene;
+      const nodes = {};
+      model.traverse((obj) => { if (obj.name) nodes[obj.name] = obj; });
+      const hoodMeshes = this._bindMaterialsOnScene(model);
+      entry = { model, nodes, hoodMeshes };
+      this.modelCache.set(spec.id, entry);
+    }
+
+    this.model = entry.model;
+    this.nodes = entry.nodes;
+    this.hoodMeshes = entry.hoodMeshes;
+    this.root.add(this.model);
+
+    // Sync real physical parameters for this vehicle class!
+    this.mass = spec.mass;
+    this.baseTorque = spec.baseTorque;
+    this.maxSpeed = spec.maxSpeed;
+    this.baseWheelRadius = spec.baseWheelRadius;
+    this.baseHalfTrack = spec.halfTrack;
+    this.axleZ = spec.axleZ;
+
+    this._setupHeadlights();
+    this.applyUpgrades();
+    this._syncVisualTransform(0.016, false, false);
+  }
+
+  _setupHeadlights() {
+    // Cleanly reparent/recreate SpotLights on active vehicle's Chassis_Body_Group
+    if (this.lightRigGroup && this.lightRigGroup.parent) {
+      this.lightRigGroup.parent.remove(this.lightRigGroup);
+    }
+    this.spotLights = [];
+    this.lightRigGroup = new THREE.Group();
+    const bodyRoot = this.nodes['Chassis_Body_Group'] || this.model;
+    bodyRoot.add(this.lightRigGroup);
+
+    const lx = this.spec.frontLightX || 0.67;
+    const lz = this.spec.frontLightZ || 2.16;
     for (const side of [-1, 1]) {
-      const spot = new THREE.SpotLight(0xfff0cc, 0.0, 82, Math.PI * 0.27, 0.62, 1.2);
-      spot.position.set(side * 0.65, 0.95, 2.14);
+      const spot = new THREE.SpotLight(0xfff2d6, 0.0, 92, Math.PI * 0.28, 0.62, 1.15);
+      spot.position.set(side * lx, 0.98, lz);
       const tgt = new THREE.Object3D();
-      tgt.position.set(side * 1.15, -0.35, 26.0);
-      bodyRoot.add(tgt);
+      tgt.position.set(side * 1.15, -0.35, 28.0);
+      this.lightRigGroup.add(tgt);
       spot.target = tgt;
-      bodyRoot.add(spot);
+      this.lightRigGroup.add(spot);
       this.spotLights.push(spot);
     }
 
-    // Auxiliary Roof LED Light Bar SpotLight (active when Upgrade_LightBar is installed!)
-    this.roofSpot = new THREE.SpotLight(0xeef6ff, 0.0, 105, Math.PI * 0.34, 0.55, 1.15);
-    this.roofSpot.position.set(0, 2.02, 0.54);
+    this.roofSpot = new THREE.SpotLight(0xeef6ff, 0.0, 118, Math.PI * 0.35, 0.54, 1.12);
+    this.roofSpot.position.set(0, this.spec.roofY || 2.02, 0.54);
     const roofTgt = new THREE.Object3D();
-    roofTgt.position.set(0, -0.45, 36.0);
-    bodyRoot.add(roofTgt);
+    roofTgt.position.set(0, -0.45, 38.0);
+    this.lightRigGroup.add(roofTgt);
     this.roofSpot.target = roofTgt;
-    bodyRoot.add(this.roofSpot);
+    this.lightRigGroup.add(this.roofSpot);
 
-    // Subtle Cockpit Instrument Warm Ambient Light so 3D interior gauges remain readable at night
-    this.cabinLight = new THREE.PointLight(0xffcf8a, 0.5, 2.4, 2.0);
-    this.cabinLight.position.set(0.28, 1.48, 0.24);
-    bodyRoot.add(this.cabinLight);
+    this.cabinLight = new THREE.PointLight(0xffcf8a, 0.5, 2.6, 2.0);
+    this.cabinLight.position.set(0.28, (this.spec.cockpitY || 1.50) - 0.02, 0.24);
+    this.lightRigGroup.add(this.cabinLight);
   }
 
   _setupParticlePool() {
@@ -510,7 +744,6 @@ export class OffroadVehicle3D {
       p.grow = 0.4;
       p.maxAlpha = 0.85;
     } else {
-      // dry trail dust plume
       mat.map = this.dustTex;
       mat.color.setHex(0xa89275);
       p.gravity = 1.2;
@@ -525,17 +758,42 @@ export class OffroadVehicle3D {
 
   applyUpgrades() {
     const pf = PAINT_FINISHES.find((p) => p.id === this.upgrades.paint) || PAINT_FINISHES[0];
+    const ft = FINISH_TYPES.find((f) => f.id === this.upgrades.paintFinish) || FINISH_TYPES[0];
     if (this.bodyPaintMat) {
-      this.bodyPaintMat.color.setHex(pf.hex);
-      this.bodyPaintMat.metalness = pf.metal;
-      this.bodyPaintMat.roughness = pf.rough;
+      if (this.upgrades.paint === 'custom' && this.upgrades.customPaintHex) {
+        this.bodyPaintMat.color.set(this.upgrades.customPaintHex);
+      } else {
+        this.bodyPaintMat.color.setHex(pf.hex);
+      }
+      this.bodyPaintMat.metalness = THREE.MathUtils.clamp((pf.metal || 0.34) * ft.metalMult, 0.05, 0.92);
+      this.bodyPaintMat.roughness = ft.roughOverride;
+      this.bodyPaintMat.clearcoat = ft.clearcoat;
+      this.bodyPaintMat.clearcoatRoughness = ft.ccRough;
     }
+
+    // Hood Style: Expedition Stripe Livery OR Body-Matched Custom Paint!
+    const useBodyHood = (this.upgrades.hoodStyle === 'body');
+    for (const hm of this.hoodMeshes) {
+      hm.material = useBodyHood ? this.bodyPaintMat : this.hoodLiveryMat;
+    }
+
+    // Accent color for brake calipers, coil springs, recovery shackles & steering 12-o'clock stripe!
+    if (this.accentMat && this.upgrades.accentHex) {
+      this.accentMat.color.set(this.upgrades.accentHex);
+    }
+
+    // Side & rear window tint opacity
+    if (this.windowGlassMat) {
+      this.windowGlassMat.opacity = THREE.MathUtils.clamp(this.upgrades.windowTint ?? 0.42, 0.15, 0.88);
+    }
+
     const rf = RIM_FINISHES.find((r) => r.id === this.upgrades.rim) || RIM_FINISHES[0];
     if (this.rimMat) {
       this.rimMat.color.setHex(rf.hex);
       this.rimMat.metalness = rf.metal;
       this.rimMat.roughness = rf.rough;
     }
+
     const setVis = (name, vis) => { if (this.nodes[name]) this.nodes[name].visible = vis; };
     setVis('Upgrade_BumperHeavy', this.upgrades.bumperHeavy);
     setVis('Upgrade_Winch', this.upgrades.winch);
@@ -543,19 +801,53 @@ export class OffroadVehicle3D {
     setVis('Upgrade_RoofRack', this.upgrades.roofRack);
     setVis('Upgrade_LightBar', this.upgrades.lightBar);
 
-    this.liftHeight = this.upgrades.liftKit ? 0.09 : 0.0;
-    const tireScale = this.upgrades.mudTires ? 1.07 : 1.0;
-    this.wheelRadius = 0.44 * tireScale;
+    // Combine Bolt-On Lift Kit + User Custom Lift Slider!
+    this.liftHeight = (this.upgrades.liftKit ? 0.09 : 0.0) + THREE.MathUtils.clamp(this.upgrades.customLift || 0.0, 0.0, 0.18);
+
+    // Combine Mud-Terrain Upgrade + User Custom Tire Size Slider!
+    const customTire = THREE.MathUtils.clamp(this.upgrades.tireScale || 1.0, 0.90, 1.18);
+    const effectiveTireScale = (this.upgrades.mudTires ? 1.07 : 1.0) * customTire;
+    this.wheelRadius = this.baseWheelRadius * effectiveTireScale;
     ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].forEach((n) => {
-      if (this.nodes[n]) this.nodes[n].scale.setScalar(tireScale);
+      if (this.nodes[n]) this.nodes[n].scale.setScalar(effectiveTireScale);
     });
+    if (this.nodes['SpareWheel_Rear']) {
+      this.nodes['SpareWheel_Rear'].scale.setScalar(Math.min(1.16, effectiveTireScale));
+    }
+
+    // Apply User Widebody Wheel Spacer / Track Stance live to both physics wheelOffsets AND 3D knuckles!
+    const spacer = THREE.MathUtils.clamp(this.upgrades.trackStance || 0.0, 0.0, 0.14);
+    const effTrack = this.baseHalfTrack + spacer;
+    const mountY = this.baseWheelRadius + 0.14;
+    this.wheelOffsets[0].set( effTrack, mountY,  this.axleZ);
+    this.wheelOffsets[1].set(-effTrack, mountY,  this.axleZ);
+    this.wheelOffsets[2].set( effTrack, mountY, -this.axleZ);
+    this.wheelOffsets[3].set(-effTrack, mountY, -this.axleZ);
+    const knNames = ['FL', 'FR', 'RL', 'RR'];
+    for (let i = 0; i < 4; i++) {
+      const kn = this.nodes['Knuckle_Wheel_' + knNames[i]];
+      if (kn) {
+        kn.position.x = this.wheelOffsets[i].x;
+        kn.position.z = this.wheelOffsets[i].z;
+      }
+    }
+
+    // Keep parked rig (Lobby / Workshop) cleanly lifted while tires stay exactly tangent to ground!
+    if (this.parkedGroundY !== undefined && Math.abs(this.speedMps) < 0.05) {
+      this.pos.y = this.parkedGroundY + this.liftHeight + (this.wheelRadius - this.baseWheelRadius);
+      for (let i = 0; i < 4; i++) {
+        this.wheelState[i].dropY = this.baseWheelRadius - this.liftHeight;
+      }
+      this._syncVisualTransform(0.016, false, false);
+    }
   }
 
   placeAt(x, z, yaw = null, overrideY = null) {
     const t = trailTangent(z);
     this.yaw = yaw !== null ? yaw : Math.atan2(t.x, t.z);
     const groundY = overrideY !== null ? overrideY : sampleTerrain(x, z).height;
-    this.pos.set(x, groundY + 0.01, z);
+    this.parkedGroundY = groundY;
+    this.pos.set(x, groundY + this.liftHeight + (this.wheelRadius - this.baseWheelRadius), z);
     this.vel.set(0, 0, 0);
     this.pitch = 0;
     this.roll = 0;
@@ -572,7 +864,7 @@ export class OffroadVehicle3D {
     for (let i = 0; i < 4; i++) {
       this.wheelState[i].compression = 0.50;
       this.wheelState[i].grounded = true;
-      this.wheelState[i].dropY = 0.44;
+      this.wheelState[i].dropY = this.baseWheelRadius - this.liftHeight;
     }
     this._syncVisualTransform(0.016, false);
   }
@@ -652,9 +944,10 @@ export class OffroadVehicle3D {
       let avgGrip = 0;
       let avgDrag = 0;
       const restLen = this.baseRestTravel + this.liftHeight;
-      const springK = 38000;
-      const damperC = 6400;
-      const staticSag = 0.14;
+      const st = SUSPENSION_TUNES.find((s) => s.id === this.upgrades.suspTune) || SUSPENSION_TUNES[1];
+      const massRatio = this.mass / 2150;
+      const springK = st.springK * massRatio;
+      const damperC = st.damperC * massRatio;
 
       for (let i = 0; i < 4; i++) {
         const off = this.wheelOffsets[i];
@@ -675,8 +968,10 @@ export class OffroadVehicle3D {
           const compVel = (comp - prevComp) * restLen / sdt;
           ws.compression = comp;
           ws.grounded = true;
-          // Exact model-space hub alignment: 0.44 at static equilibrium sag (0.14m), articulating 0.30..0.56 cleanly!
-          ws.dropY = THREE.MathUtils.clamp(0.44 + (clampedPen - staticSag), 0.30, 0.56);
+          // Exact model-space hub tangent to ground for ANY liftHeight, tireScale & vehicle radius!
+          const minDrop = this.baseWheelRadius - this.liftHeight - 0.14;
+          const maxDrop = this.baseWheelRadius + 0.12;
+          ws.dropY = THREE.MathUtils.clamp(off.y - restLen + clampedPen, minDrop, maxDrop);
 
           const fSpring = Math.max(0, clampedPen * springK + compVel * damperC);
           totalNormalForce += fSpring;
@@ -688,20 +983,21 @@ export class OffroadVehicle3D {
           const sp = SURFACE_PHYSICS[s.surface] || SURFACE_PHYSICS.Dirt;
           avgGrip += sp.grip;
           avgDrag += sp.drag;
-          if (i === 0 || s.surface === 'WetMud' || s.surface === 'Water' || s.surface === 'Rock') {
+          if (i === 0 || s.surface === 'WetMud' || s.surface === 'Water' || s.surface === 'Rock' || s.surface === 'Timber') {
             domSurface = s.surface;
           }
           this.currentZone = s.zone;
         } else {
           ws.compression += (0 - ws.compression) * Math.min(1, sdt * 12);
           ws.grounded = false;
-          ws.dropY += (0.30 - ws.dropY) * Math.min(1, sdt * 14);
+          const fullDroopY = this.baseWheelRadius - this.liftHeight - 0.14;
+          ws.dropY += (fullDroopY - ws.dropY) * Math.min(1, sdt * 14);
         }
       }
 
       // Stabilizer anti-roll bar restoring force across left/right pairs (planted heavy 4x4 feel!)
-      const frontAntiRoll = (this.wheelState[0].compression - this.wheelState[1].compression) * 1400;
-      const rearAntiRoll  = (this.wheelState[2].compression - this.wheelState[3].compression) * 1400;
+      const frontAntiRoll = (this.wheelState[0].compression - this.wheelState[1].compression) * 1400 * massRatio;
+      const rearAntiRoll  = (this.wheelState[2].compression - this.wheelState[3].compression) * 1400 * massRatio;
       rollTorque += (frontAntiRoll + rearAntiRoll) * 0.35;
 
       this.currentSurface = domSurface;
@@ -761,9 +1057,10 @@ export class OffroadVehicle3D {
         );
         this.rpm += (targetRpm - this.rpm) * Math.min(1, sdt * 7.5);
 
+        const et = ENGINE_TUNES.find((e) => e.id === this.upgrades.engineTune) || ENGINE_TUNES[0];
         const rpmNorm = (this.rpm - 800) / 4800;
         const torqueCurve = 0.74 + 0.26 * Math.sin(rpmNorm * Math.PI * 0.85);
-        const topSpeed = (this.lowRange4L ? 8.5 : 22.0) * (this.airedDown18Psi ? 0.88 : 1.0);
+        const topSpeed = (this.lowRange4L ? 9.0 : this.maxSpeed * et.speedMult) * (this.airedDown18Psi ? 0.88 : 1.0);
         const gov = fwdSpeed > topSpeed ? Math.max(0, 1 - (fwdSpeed - topSpeed) * 0.45) : 1.0;
         const fuelMult = this.fuel > 0.005 ? 1.0 : 0.35;
 
@@ -777,22 +1074,22 @@ export class OffroadVehicle3D {
             // Braking cleanly out of reverse before accelerating forward
             driveForce = this.mass * 11.5 * input.throttle;
           } else {
-            driveForce = (460 * activeRatio * 3.7 * torqueCurve * gov * fuelMult * input.throttle) / this.wheelRadius;
-            this.fuel = Math.max(0, this.fuel - sdt * (0.00055 + input.throttle * 0.00095));
+            driveForce = (this.baseTorque * et.torqueMult * activeRatio * 3.7 * torqueCurve * gov * fuelMult * input.throttle) / this.wheelRadius;
+            this.fuel = Math.max(0, this.fuel - sdt * (0.00048 + input.throttle * 0.00085));
           }
         } else if (input.brake > 0.01) {
           if (fwdSpeed > 0.30) {
             driveForce = -this.mass * 11.5 * input.brake;
           } else if (this.gear < 0) {
             const revGov = fwdSpeed < -6.5 ? 0 : 1;
-            driveForce = -(340 * 3.8 * 3.5 * input.brake * revGov) / this.wheelRadius;
+            driveForce = -(this.baseTorque * 0.74 * 3.8 * 3.5 * input.brake * revGov) / this.wheelRadius;
           } else {
             // Standstill hill-hold brake during the 0.20s pause before Reverse engages
             driveForce = -fwdSpeed * this.mass * 18.0 - gFwd * this.mass;
           }
         } else {
           // Natural engine braking + gentle standstill static rolling resistance (NEVER auto-drives!)
-          driveForce = -fwdSpeed * (this.lowRange4L ? 520 : 160);
+          driveForce = -fwdSpeed * (this.lowRange4L ? 520 : 160) * massRatio;
           if (Math.abs(fwdSpeed) < 0.08 && Math.abs(gFwd) < 1.1) {
             driveForce -= gFwd * this.mass;
           }
@@ -817,7 +1114,7 @@ export class OffroadVehicle3D {
         this.vel.addScaledVector(leftAxis, (latForce / this.mass + gLat) * sdt);
 
         // Ackermann 3D steering yaw kinematics (ONLY when player steers & vehicle moves!)
-        const wheelBase = 2.68;
+        const wheelBase = this.axleZ * 2.0;
         const targetYawRate = (fwdSpeed / wheelBase) * Math.tan(this.steerAngle) * (this.diffLock ? 0.84 : 1.0);
         this.yawRate += (targetYawRate - this.yawRate) * Math.min(1, sdt * 10.0);
         this.yaw += this.yawRate * sdt;
@@ -867,22 +1164,23 @@ export class OffroadVehicle3D {
         }
       }
 
-      // 7. Integrate 3D World Position, Solid Obstacle Collisions & Ground Clamp
+      // 7. Integrate Extended 420m 3D World Position, Solid Obstacle Collisions & Ground Clamp
       this.pos.addScaledVector(this.vel, sdt);
-      this.pos.x = THREE.MathUtils.clamp(this.pos.x, -76, 76);
-      this.pos.z = THREE.MathUtils.clamp(this.pos.z, -24, 182);
+      this.pos.x = THREE.MathUtils.clamp(this.pos.x, -112, 112);
+      this.pos.z = THREE.MathUtils.clamp(this.pos.z, -38, 346);
 
-      // Solid 2-sphere chassis collision against 3D tree trunks, canyon cliffs, camp tent & far convoy truck!
+      // Solid 2-sphere chassis collision against 3D tree trunks, canyon cliffs, camp tent & structures!
       const colliders = (this.world && this.world.solidColliders) ? this.world.solidColliders : [];
       if (colliders.length > 0) {
         const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
+        const probeZ = this.axleZ;
         const probes = [
-          { x: this.pos.x + sinY * 1.32, z: this.pos.z + cosY * 1.32, r: 0.94 },
-          { x: this.pos.x - sinY * 1.32, z: this.pos.z - cosY * 1.32, r: 0.94 },
+          { x: this.pos.x + sinY * probeZ, z: this.pos.z + cosY * probeZ, r: 0.96 },
+          { x: this.pos.x - sinY * probeZ, z: this.pos.z - cosY * probeZ, r: 0.96 },
         ];
         for (let ci = 0; ci < colliders.length; ci++) {
           const col = colliders[ci];
-          const maxCheck = col.r + 2.6;
+          const maxCheck = col.r + 2.8;
           if (Math.abs(this.pos.x - col.x) > maxCheck || Math.abs(this.pos.z - col.z) > maxCheck) continue;
           for (let pi = 0; pi < 2; pi++) {
             const pr = probes[pi];
@@ -914,7 +1212,7 @@ export class OffroadVehicle3D {
       }
 
       const centerGround = sampleTerrain(this.pos.x, this.pos.z).height;
-      const minChassisY = centerGround - 0.04 + this.liftHeight * 0.4;
+      const minChassisY = centerGround - 0.04 + this.liftHeight * 0.5 + (this.wheelRadius - this.baseWheelRadius);
       if (this.pos.y < minChassisY) {
         this.pos.y = minChassisY;
         if (this.vel.y < 0) this.vel.y *= -0.10;
@@ -1069,8 +1367,9 @@ export class OffroadVehicle3D {
     this.root.rotation.order = 'YXZ';
     this.root.rotation.set(this.pitch, this.yaw, this.roll);
 
+    // Body sits at local Y=0; suspension lift & larger tires physically raise this.pos.y while knuckles stay tangent!
     if (this.nodes['Chassis_Body_Group']) {
-      this.nodes['Chassis_Body_Group'].position.y = this.liftHeight;
+      this.nodes['Chassis_Body_Group'].position.y = 0;
     }
 
     const names = ['FL', 'FR', 'RL', 'RR'];
@@ -1078,7 +1377,7 @@ export class OffroadVehicle3D {
       const kn = this.nodes['Knuckle_Wheel_' + names[i]];
       const wh = this.nodes['Wheel_' + names[i]];
       if (kn) {
-        kn.position.y = this.wheelState[i].dropY + this.liftHeight * 0.25;
+        kn.position.y = this.wheelState[i].dropY;
         if (i < 2) kn.rotation.y = this.steerAngle;
       }
       if (wh) {
@@ -1107,19 +1406,21 @@ export class OffroadVehicle3D {
     this.paintUniforms.uMudAmount.value = this.mudAmount;
     this.paintUniforms.uWetness.value = this.wetness;
 
-    // Pure Real Optical SpotLights (zero artificial geometric cones!)
+    // Pure Real Optical SpotLights + Modern LED Matrix DRLs!
     const lampsActive = this.headlightsOn || isNight;
     const spotPower = lampsActive ? (isNight ? 95.0 : 12.0) : 0.0;
     for (const sl of this.spotLights) sl.intensity = spotPower;
     if (this.roofSpot) this.roofSpot.intensity = (lampsActive && this.upgrades.lightBar) ? (isNight ? 115.0 : 14.0) : 0.0;
-    if (this.headlightEmissiveMat) this.headlightEmissiveMat.emissiveIntensity = lampsActive ? 2.4 : 0.12;
-    if (this.taillightEmissiveMat) this.taillightEmissiveMat.emissiveIntensity = braking ? 3.2 : (lampsActive ? 1.4 : 0.18);
+    if (this.headlightEmissiveMat) this.headlightEmissiveMat.emissiveIntensity = lampsActive ? 2.4 : 0.14;
+    if (this.drlEmissiveMat) this.drlEmissiveMat.emissiveIntensity = lampsActive ? 2.4 : 1.55;
+    if (this.taillightEmissiveMat) this.taillightEmissiveMat.emissiveIntensity = braking ? 3.2 : (lampsActive ? 1.45 : 0.24);
     const gaugeGlow = isNight ? 0.95 : 0.36;
     for (const gm of this.gaugeMats) gm.emissiveIntensity = gaugeGlow;
     if (this.cabinLight) this.cabinLight.intensity = isNight ? 1.0 : 0.45;
 
     if (this.winchActive) {
-      const fairlead = new THREE.Vector3(0, 0.68 + this.liftHeight, 2.34).applyMatrix4(this.root.matrixWorld);
+      const fairleadZ = (this.spec.bumperZ || 2.38) - 0.04;
+      const fairlead = new THREE.Vector3(0, 0.68, fairleadZ).applyMatrix4(this.root.matrixWorld);
       const posAttr = this.winchLine.geometry.attributes.position;
       posAttr.setXYZ(0, fairlead.x, fairlead.y, fairlead.z);
       posAttr.setXYZ(1, this.winchAnchor.x, this.winchAnchor.y, this.winchAnchor.z);
@@ -1128,8 +1429,8 @@ export class OffroadVehicle3D {
     }
 
     if (this.contactShadow) {
-      const gY = sampleTerrain(this.pos.x, this.pos.z).height;
-      this.contactShadow.position.y = Math.max(-0.5, gY - this.pos.y + 0.04);
+      const gY = (this.parkedGroundY !== undefined && Math.abs(this.speedMps) < 0.05) ? this.parkedGroundY : sampleTerrain(this.pos.x, this.pos.z).height;
+      this.contactShadow.position.y = Math.max(-0.85, gY - this.pos.y + 0.04);
     }
   }
 
@@ -1139,8 +1440,8 @@ export class OffroadVehicle3D {
     if (this.mirrorFrameCounter % interval !== 0) return;
 
     this.root.updateMatrixWorld(true);
-    const camLocalPos = new THREE.Vector3(0, 1.85 + this.liftHeight, -2.15);
-    const lookLocalPos = new THREE.Vector3(0, 1.35 + this.liftHeight, -22.0);
+    const camLocalPos = new THREE.Vector3(0, (this.spec.cockpitY || 1.50) + 0.35, -2.15);
+    const lookLocalPos = new THREE.Vector3(0, (this.spec.cockpitY || 1.50) - 0.15, -22.0);
     this.mirrorCamera.position.copy(camLocalPos).applyMatrix4(this.root.matrixWorld);
     const lookWorld = lookLocalPos.applyMatrix4(this.root.matrixWorld);
     this.mirrorCamera.up.set(0, 1, 0);
@@ -1160,29 +1461,31 @@ export class OffroadVehicle3D {
 
   getCockpitCameraPose(outPos, outLook) {
     this.root.updateMatrixWorld(true);
-    // Authentic IMG_4315 SnowRunner/Expeditions driver-seat framing:
-    // Cleanly shows overhead sun-visor edge, rubber windshield gasket, left door hinges & red jerrycan,
-    // weathered olive steel dash + all 4 chrome dials ABOVE the bottom HUD, sleek steering wheel, striped hood & wide gorge!
-    outPos.set(0.34, 1.50 + this.liftHeight, -0.18).applyMatrix4(this.root.matrixWorld);
-    outLook.set(0.14, 1.28 + this.liftHeight, 6.5).applyMatrix4(this.root.matrixWorld);
+    // Authentic driver-seat framing calibrated dynamically for all 3 modern 4x4 vehicles!
+    const cy = this.spec.cockpitY || 1.50;
+    outPos.set(0.34, cy, -0.18).applyMatrix4(this.root.matrixWorld);
+    outLook.set(0.14, cy - 0.22, 6.5).applyMatrix4(this.root.matrixWorld);
   }
 
   getBonnetCameraPose(outPos, outLook) {
     this.root.updateMatrixWorld(true);
-    outPos.set(0.0, 1.62 + this.liftHeight, 0.72).applyMatrix4(this.root.matrixWorld);
-    outLook.set(0.0, 1.18 + this.liftHeight, 12.0).applyMatrix4(this.root.matrixWorld);
+    const hy = this.spec.hoodY || 1.62;
+    outPos.set(0.0, hy, 0.72).applyMatrix4(this.root.matrixWorld);
+    outLook.set(0.0, hy - 0.44, 12.0).applyMatrix4(this.root.matrixWorld);
   }
 
   getBumperCameraPose(outPos, outLook) {
     this.root.updateMatrixWorld(true);
-    outPos.set(0.0, 0.88 + this.liftHeight, 2.38).applyMatrix4(this.root.matrixWorld);
-    outLook.set(0.0, 0.72 + this.liftHeight, 14.0).applyMatrix4(this.root.matrixWorld);
+    const bz = this.spec.bumperZ || 2.38;
+    outPos.set(0.0, 0.88, bz).applyMatrix4(this.root.matrixWorld);
+    outLook.set(0.0, 0.72, bz + 11.6).applyMatrix4(this.root.matrixWorld);
   }
 
   getWheelCameraPose(outPos, outLook) {
     this.root.updateMatrixWorld(true);
-    // Signature SnowRunner/Expeditions fender-mounted crawl cam showing front-left knobby tire, coilover spring & rock contact!
-    outPos.set(1.52, 0.78 + this.liftHeight, -0.35).applyMatrix4(this.root.matrixWorld);
-    outLook.set(0.75, 0.44 + this.liftHeight * 0.4, 3.8).applyMatrix4(this.root.matrixWorld);
+    // Signature fender-mounted crawl cam adapting dynamically to widebody track stance & lift!
+    const effTrack = this.baseHalfTrack + (this.upgrades.trackStance || 0);
+    outPos.set(effTrack + 0.68, 0.78, -0.35).applyMatrix4(this.root.matrixWorld);
+    outLook.set(effTrack - 0.08, 0.44, 3.8).applyMatrix4(this.root.matrixWorld);
   }
 }

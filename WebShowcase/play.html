@@ -88,7 +88,7 @@
     font-size: 9px; font-weight: 700; letter-spacing: 1.1px; color: var(--sand);
   }
   .lobby-top-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .credit-pill { padding: 7px 12px; font-size: 12px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+  .credit-pill { padding: 7px 12px; font-size: 12px; font-weight: 800; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
 
   .lobby-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
   .lobby-controls-card { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-width: 440px; }
@@ -221,6 +221,33 @@
   }
   .mini-btn.primary { background: var(--forest); border-color: rgba(222,209,182,0.35); color: #fff; }
 
+  .ws-spec-bar {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px;
+  }
+  .ws-spec-cell {
+    background: rgba(12, 16, 18, 0.78); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 6px; text-align: center;
+  }
+  .ws-spec-k { font-size: 8px; letter-spacing: 1px; color: var(--muted); }
+  .ws-spec-v { font-size: 11px; font-weight: 800; color: var(--sand); margin-top: 1px; }
+  .color-pick-wrap {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px 3px 5px; border-radius: 16px;
+    background: rgba(24, 30, 33, 0.88); border: 1px solid var(--border);
+    font-size: 9px; font-weight: 800; letter-spacing: 0.9px; color: var(--sand); cursor: pointer;
+  }
+  .color-pick-wrap input[type="color"] {
+    width: 22px; height: 22px; border: none; padding: 0; background: transparent; cursor: pointer;
+  }
+  .slider-group { display: flex; flex-direction: column; gap: 7px; }
+  .slider-row { display: flex; flex-direction: column; gap: 3px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: var(--muted); }
+  .slider-head strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .ws-range {
+    width: 100%; height: 5px; accent-color: var(--accent); cursor: pointer;
+    background: rgba(255,255,255,0.14); border-radius: 3px;
+  }
+
   /* Mobile Portrait & Short Landscape Responsiveness (ZERO overlaps or clips!) */
   @media (max-width: 720px) {
     .hud-center-gauge { min-width: 146px; padding: 6px 10px; gap: 8px; }
@@ -229,7 +256,7 @@
     .pedal-btn { width: 52px; height: 56px; font-size: 10px; }
     .pedal-btn.gas { height: 66px; }
     .pedal-btn.hb { width: 42px; height: 44px; }
-    .ws-sidebar { width: min(290px, 88vw); }
+    .ws-sidebar { width: min(300px, 88vw); }
     .lobby-controls-card { max-width: 100%; }
   }
   @media (max-width: 560px) {
@@ -250,7 +277,8 @@
   }
   @media (max-height: 460px) {
     .brand-title { font-size: 16px; }
-    .lobby-controls-card { padding: 6px 10px; gap: 5px; }
+    .lobby-controls-card { padding: 6px 9px; gap: 4px; }
+    .lobby-controls-card .chip-btn { padding: 4px 7px; font-size: 9px; }
     .hud-mission-box { padding: 5px 9px; }
     .drive-btn { width: 52px; height: 44px; }
     .pedal-btn { width: 54px; height: 52px; }
@@ -511,7 +539,7 @@
     <div class="lobby-top">
       <div class="glass-bar brand-block interactive">
         <div class="brand-title">OFFROAD: EXPEDITION</div>
-        <div class="brand-tag">THE HIGHLANDS · TRAIL SCOUT 4×4 VERTICAL SLICE</div>
+        <div class="brand-tag" id="lobby-vehicle-tag">THE HIGHLANDS · APEX SCOUT 4×4 (MODERN EXPEDITION SUV)</div>
         <div class="engine-pill">WEBGL 2.0 3D ENGINE (THREE.JS r188 · SHARED UNITY .GLB/PBR PIPELINE)</div>
       </div>
       <div class="lobby-top-right interactive">
@@ -522,6 +550,9 @@
 
     <div class="lobby-bottom">
       <div class="glass-bar lobby-controls-card interactive">
+        <div class="ctrl-row" id="lobby-vehicles">
+          <span class="ctrl-label">VEHICLE</span>
+        </div>
         <div class="ctrl-row">
           <span class="ctrl-label">WEATHER</span>
           <button class="chip-btn active" data-wx="day">DAY</button>
@@ -552,7 +583,7 @@
     <div class="hud-top">
       <div class="glass-bar hud-mission-box interactive">
         <div class="hud-zone-title" id="hud-zone">HIGHLANDS BASECAMP</div>
-        <div class="hud-obj-line" id="hud-objective">↑ CHECKPOINT 1/5 · 32 m</div>
+        <div class="hud-obj-line" id="hud-objective">↑ CHECKPOINT 1/7 · 32 m</div>
         <div class="hud-surf-line" id="hud-surface">FOREST DIRT</div>
       </div>
 
@@ -642,13 +673,69 @@
 
     <div class="glass-bar ws-sidebar interactive">
       <div class="ws-header">
-        <div class="ws-title">3D WORKSHOP</div>
-        <div class="credit-pill" id="ws-credits" style="padding:0;">2,400 CR</div>
+        <div class="ws-title">3D CUSTOM WORKSHOP</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="chip-btn" id="btn-ws-reset" style="padding:4px 7px; font-size:9px;">RESET</button>
+          <div class="credit-pill" id="ws-credits" style="padding:0;">2,400 CR</div>
+        </div>
       </div>
 
       <div>
-        <div class="ws-section-lbl">CLEARCOAT PAINT</div>
+        <div class="ws-section-lbl">MODERN 4×4 FLEET</div>
+        <div class="ctrl-row" id="ws-vehicles"></div>
+        <div class="ws-spec-bar" id="ws-vehicle-specs"></div>
+      </div>
+
+      <div>
+        <div class="ws-section-lbl">CUSTOM BODY PAINT &amp; FINISH</div>
         <div class="swatch-row" id="ws-paints"></div>
+        <div class="ctrl-row" style="margin-top:8px;">
+          <label class="color-pick-wrap" title="Pick Any Custom Body Color">
+            <input type="color" id="ws-custom-paint" value="#a69474" />
+            <span>ANY COLOR</span>
+          </label>
+          <div class="ctrl-row" id="ws-finishes"></div>
+        </div>
+        <div class="ctrl-row" id="ws-hood-style" style="margin-top:6px;"></div>
+      </div>
+
+      <div>
+        <div class="ws-section-lbl">CALIPER, COILOVER &amp; SHACKLE ACCENT</div>
+        <div class="ctrl-row" style="align-items:center;">
+          <div class="swatch-row" id="ws-accents"></div>
+          <label class="color-pick-wrap" title="Pick Custom Accent Color">
+            <input type="color" id="ws-custom-accent" value="#d83218" />
+            <span>PICK</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="ws-section-lbl">STANCE, LIFT &amp; GLASS CUSTOMIZER</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <div class="slider-head"><span>SUSPENSION LIFT</span><strong id="ws-val-lift">+0 cm</strong></div>
+            <input class="ws-range" type="range" id="ws-slider-lift" min="0" max="18" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>TIRE SIZE</span><strong id="ws-val-tire">100%</strong></div>
+            <input class="ws-range" type="range" id="ws-slider-tire" min="90" max="118" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>WIDEBODY STANCE</span><strong id="ws-val-stance">+0 cm</strong></div>
+            <input class="ws-range" type="range" id="ws-slider-stance" min="0" max="14" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>WINDOW TINT</span><strong id="ws-val-tint">42%</strong></div>
+            <input class="ws-range" type="range" id="ws-slider-tint" min="15" max="88" step="1" value="42" />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="ws-section-lbl">ENGINE &amp; SUSPENSION TUNE</div>
+        <div class="ctrl-row" id="ws-engine-tunes"></div>
+        <div class="ctrl-row" id="ws-susp-tunes" style="margin-top:6px;"></div>
       </div>
 
       <div>
@@ -695,14 +782,16 @@
       </div>
 
       <div class="modal-section">
-        <div class="ws-section-lbl">HIGHLANDS SECTOR JUMP</div>
+        <div class="ws-section-lbl">HIGHLANDS EXTENDED SECTOR JUMP (420 M)</div>
         <div class="ctrl-row">
           <button class="chip-btn" data-sector="basecamp">BASECAMP</button>
           <button class="chip-btn" data-sector="forest">FOREST</button>
           <button class="chip-btn" data-sector="mud">MUD PIT</button>
           <button class="chip-btn" data-sector="rocks">ROCK PASS</button>
           <button class="chip-btn" data-sector="river">RIVER FORD</button>
-          <button class="chip-btn" data-sector="summit">SUMMIT</button>
+          <button class="chip-btn" data-sector="bridge">TIMBER BRIDGE</button>
+          <button class="chip-btn" data-sector="plateau">CLOUD PLATEAU</button>
+          <button class="chip-btn" data-sector="summit">EAGLE SUMMIT</button>
         </div>
       </div>
 
@@ -720,7 +809,7 @@
       <div class="modal-head">
         <div>
           <div class="modal-title">EXPEDITION COMPLETE</div>
-          <div class="modal-sub">THE HIGHLANDS SUMMIT CONQUERED</div>
+          <div class="modal-sub">EAGLE'S PEAK SUMMIT CONQUERED</div>
         </div>
         <div class="credit-pill" id="res-total-credits" style="padding:0;">3,650 CR</div>
       </div>
@@ -732,7 +821,7 @@
         </div>
         <div class="stat-tile">
           <div class="stat-tile-lbl">CHECKPOINTS</div>
-          <div class="stat-tile-val" id="res-checkpoints">5 / 5</div>
+          <div class="stat-tile-val" id="res-checkpoints">7 / 7</div>
         </div>
         <div class="stat-tile">
           <div class="stat-tile-lbl">SUMMIT BONUS</div>
@@ -752,6 +841,6 @@
     </div>
   </div>
 
-  <script type="module" src="./engine3d/main.js?v=20261230c"></script>
+  <script type="module" src="./engine3d/main.js?v=20261230d"></script>
 </body>
 </html>

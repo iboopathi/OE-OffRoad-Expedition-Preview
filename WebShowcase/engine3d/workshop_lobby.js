@@ -2,7 +2,7 @@
 // & Interactive 3D Concrete Automotive Workshop Bay with Real 3D Part Inspection Cameras.
 
 import * as THREE from 'three';
-import { baseTerrainHeight, trailCenterX } from './terrain.js?v=20261230c';
+import { baseTerrainHeight, trailCenterX } from './terrain.js?v=20261230d';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
 export const WORKSHOP_ORIGIN = new THREE.Vector3(-180, 0, 0);
@@ -63,8 +63,8 @@ export class ExpeditionCharacterAndWorkshop {
       }
     });
 
-    // Position the explorer naturally beside TRAIL SCOUT 4x4 at the Highlands Basecamp facing 3/4 toward camera!
-    const cx = trailCenterX(0) + 1.85;
+    // Position the explorer naturally beside active 4x4 rig at the Highlands Basecamp facing 3/4 toward camera!
+    const cx = trailCenterX(0) + 1.95;
     const cz = 1.25;
     char.position.set(cx, baseTerrainHeight(cx, cz), cz);
     char.rotation.y = 0.42;
@@ -133,26 +133,35 @@ export class ExpeditionCharacterAndWorkshop {
     ctx.strokeStyle = 'rgba(222, 209, 182, 0.28)';
     for (let r = 28; r <= 120; r += 26) {
       ctx.beginPath(); ctx.ellipse(150, 140, r * 1.2, r * 0.72, 0.2, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(360, 190, r * 1.1, r * 0.65, -0.3, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(370, 175, r * 1.1, r * 0.65, -0.3, 0, Math.PI * 2); ctx.stroke();
     }
-    // Winding Highlands expedition route line + 5 glowing amber checkpoints
+    // Winding Highlands extended expedition route line + 7 glowing amber sectors
     ctx.strokeStyle = '#e08a2e';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(58, 260); ctx.bezierCurveTo(140, 210, 185, 165, 255, 160);
-    ctx.bezierCurveTo(325, 155, 365, 110, 448, 72);
+    ctx.moveTo(46, 272); ctx.bezierCurveTo(118, 224, 168, 184, 240, 170);
+    ctx.bezierCurveTo(312, 156, 376, 118, 456, 64);
     ctx.stroke();
-    const pts = [[58, 260, 'BASECAMP'], [148, 204, 'MUD PIT'], [252, 160, 'ROCK PASS'], [352, 124, 'RIVER FORD'], [448, 72, 'SUMMIT']];
-    ctx.font = 'bold 13px sans-serif';
-    for (const [px, py, lbl] of pts) {
+    const pts = [
+      [46, 272, 'BASECAMP'],
+      [114, 228, 'MUD PIT'],
+      [182, 188, 'ROCK PASS'],
+      [252, 166, 'RIVER'],
+      [322, 142, 'TIMBER BRIDGE'],
+      [390, 104, 'CLOUD PLATEAU'],
+      [456, 64, "EAGLE'S PEAK"],
+    ];
+    ctx.font = 'bold 11px sans-serif';
+    for (let i = 0; i < pts.length; i++) {
+      const [px, py, lbl] = pts[i];
       ctx.fillStyle = '#f2a92e';
-      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ded1b6';
-      ctx.fillText(lbl, px - 24, py - 11);
+      ctx.fillText(lbl, Math.max(18, Math.min(410, px - 24)), py + (i % 2 === 0 ? -10 : 18));
     }
     ctx.fillStyle = '#f2e8d2';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('THE HIGHLANDS · EXPEDITION TOPO MAP', 24, 34);
+    ctx.fillText('THE HIGHLANDS · 420M EXTENDED TOPO MAP', 24, 34);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;

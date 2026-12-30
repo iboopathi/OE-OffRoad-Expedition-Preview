@@ -1,5 +1,6 @@
 // OFFROAD: EXPEDITION — Photorealistic 3D Highlands Terrain, Multi-Surface PBR Splatting,
-// Fractured Granite Cliffs & Boulders, Planar-Reflected River Water, Deadwood Snags & Dense GPU-Instanced Conifer Forest.
+// Fractured Granite Cliffs & Boulders, Planar-Reflected River Water, Timber Canyon Bridge,
+// Cloud Plateau, Eagle's Peak Lookout Tower, Backlit 3-Species Forest & Volumetric God Rays.
 
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
@@ -42,7 +43,7 @@ function smoothstep(e0, e1, x) {
   return t * t * (3 - 2 * t);
 }
 
-// Organic winding Western Ghats expedition trail centerline X(z) from z = -15 to z = +185
+// Organic winding Western Ghats expedition trail centerline X(z) extending from Basecamp (z=0) to Eagle's Peak (z=326)!
 export function trailCenterX(z) {
   return Math.sin(z * 0.032) * 11.5 + Math.sin(z * 0.075 + 0.9) * 3.8;
 }
@@ -55,12 +56,17 @@ export function trailTangent(z) {
 }
 
 export const WATER_LEVEL = 1.62;
-export const RIVER_Z_START = 104.0;
-export const RIVER_Z_END = 136.0;
 export const MUD_Z_START = 38.0;
 export const MUD_Z_END = 68.0;
 export const ROCK_Z_START = 68.0;
 export const ROCK_Z_END = 104.0;
+export const RIVER_Z_START = 104.0;
+export const RIVER_Z_END = 136.0;
+export const BRIDGE_Z_START = 165.0;
+export const BRIDGE_Z_END = 183.0;
+export const PLATEAU_Z_START = 208.0;
+export const PLATEAU_Z_END = 272.0;
+export const SUMMIT_Z_CENTER = 308.0;
 
 // Physics-matched 3D boulder obstacle registry (exact geometry = exact collision!)
 export const ROCK_OBSTACLES = [
@@ -75,7 +81,7 @@ export const ROCK_OBSTACLES = [
   { z: 92.5, lat:  1.6, rx: 1.80, ry: 0.82, rz: 1.45, variant: 1, yaw: 3.1 },
   { z: 95.5, lat: -0.4, rx: 1.30, ry: 0.52, rz: 1.15, variant: 2, yaw: 1.1 },
   { z: 98.5, lat:  1.1, rx: 1.50, ry: 0.64, rz: 1.20, variant: 0, yaw: 2.4 },
-  // Flanking cliff boulders along Rocky Pass & Riverbank for dramatic SnowRunner framing!
+  // Flanking cliff boulders along Rocky Pass & Riverbank
   { z: 74, lat: -6.2, rx: 3.2, ry: 2.4, rz: 2.8, variant: 1, yaw: 0.5 },
   { z: 82, lat:  6.5, rx: 3.6, ry: 2.8, rz: 3.0, variant: 0, yaw: 1.9 },
   { z: 91, lat: -6.8, rx: 3.8, ry: 2.9, rz: 3.2, variant: 1, yaw: 2.7 },
@@ -90,57 +96,91 @@ export const ROCK_OBSTACLES = [
   { z: 18, lat:  5.6, rx: 1.9, ry: 1.1, rz: 1.6, variant: 0, yaw: 1.0 },
   { z: 29, lat: -5.8, rx: 2.2, ry: 1.3, rz: 1.8, variant: 1, yaw: 2.1 },
   { z: 54, lat:  6.4, rx: 2.4, ry: 1.5, rz: 2.0, variant: 0, yaw: 0.6 },
+  // Extended Highland Cloud Plateau & Eagle's Peak alpine rock crawl obstacles!
+  { z: 196, lat: -5.9, rx: 2.8, ry: 1.8, rz: 2.4, variant: 1, yaw: 0.9 },
+  { z: 218, lat: -1.4, rx: 1.55, ry: 0.64, rz: 1.28, variant: 0, yaw: 1.4 },
+  { z: 224, lat:  1.6, rx: 1.70, ry: 0.72, rz: 1.36, variant: 1, yaw: 2.6 },
+  { z: 231, lat: -1.1, rx: 1.38, ry: 0.54, rz: 1.18, variant: 2, yaw: 0.5 },
+  { z: 238, lat:  1.4, rx: 1.62, ry: 0.68, rz: 1.30, variant: 0, yaw: 1.9 },
+  { z: 248, lat: -6.8, rx: 3.5, ry: 2.6, rz: 2.9, variant: 1, yaw: 0.4 },
+  { z: 262, lat:  6.9, rx: 3.8, ry: 2.9, rz: 3.2, variant: 0, yaw: 2.1 },
+  { z: 282, lat: -6.2, rx: 3.2, ry: 2.4, rz: 2.7, variant: 1, yaw: 1.1 },
+  { z: 294, lat:  6.6, rx: 3.4, ry: 2.5, rz: 2.8, variant: 0, yaw: 2.8 },
 ];
 
 // Precompute world positions for each rock obstacle after base terrain height is defined
 const RESOLVED_ROCKS = [];
 
-export function baseTerrainHeight(x, z) {
+function _unbridgedRidgeHeight(x, z) {
   const cx = trailCenterX(z);
   const distTrail = Math.abs(x - cx);
 
-  // Basecamp clearing around (0, 0) smoothly flattened for parked vehicle, tent & character
   const campDist = Math.hypot(x - trailCenterX(0), z - 0);
   const campFlat = smoothstep(5.5, 16.0, campDist);
 
-  // Macro alpine/Western Ghats valley & natural rolling forested mountain slopes (NOT a narrow V-trench!)
+  // Extended Summit Lookout pad flattening around (trailCenterX(308), 308)
+  const sumDist = Math.hypot(x - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER);
+  const sumFlat = smoothstep(9.5, 22.0, sumDist);
+
+  // Macro Western Ghats valley walls rising organically on both flanks across full 420m trail!
   const valleyWall = Math.pow(Math.max(0, distTrail - 9.2) * 0.052, 1.38) * 11.2;
   const ridgeNoise = (fbm2(x * 0.020 + 12.3, z * 0.020 - 4.7, 5) - 0.36) * 15.5 * smoothstep(6.0, 26.0, distTrail);
   const microUndul = (fbm2(x * 0.085, z * 0.085, 3) - 0.5) * 0.72 * smoothstep(3.0, 9.0, distTrail);
 
-  // Longitudinal expedition elevation profile along Z:
-  // Basecamp (y=2.2) -> gentle forest rise -> sunken Mud Pit -> Rocky Pass climb -> River Gorge dip -> Summit Climb
   let trailElev = 2.2;
-  // Gentle rolling forest trail bumps
   trailElev += Math.sin(z * 0.08) * 0.55 + Math.cos(z * 0.19) * 0.16;
 
-  // Mud Pit depression (z = 38..68) with subtle longitudinal wheel ruts
+  // Mud Pit depression (z = 38..68) — IDENTICAL proven coordinates!
   const mudMask = smoothstep(MUD_Z_START - 4, MUD_Z_START + 6, z) * (1 - smoothstep(MUD_Z_END - 6, MUD_Z_END + 4, z));
   const rutWave = Math.sin((x - cx) * 2.4) * 0.18 * smoothstep(4.5, 1.0, distTrail);
   trailElev -= mudMask * (0.42 + rutWave);
 
-  // Rocky Pass climb (z = 68..104)
+  // Rocky Pass climb (z = 68..104) — IDENTICAL proven coordinates!
   const rockClimb = smoothstep(ROCK_Z_START, 92, z) * (1 - smoothstep(95, 108, z));
   trailElev += rockClimb * 3.8;
-  // Uneven rocky undulations across trail
   const rockMask = smoothstep(ROCK_Z_START - 3, ROCK_Z_START + 5, z) * (1 - smoothstep(ROCK_Z_END - 5, ROCK_Z_END + 3, z));
   trailElev += rockMask * (fbm2(x * 0.25, z * 0.25, 3) - 0.5) * 0.65;
 
-  // River Crossing carved channel (z = 104..136) dipping below WATER_LEVEL (1.62m) to ~0.92m (0.70m ford depth!)
-  const riverMask = smoothstep(RIVER_Z_START - 3, RIVER_Z_START + 8, z) * (1 - smoothstep(RIVER_Z_END - 8, RIVER_Z_END + 3, z));
+  // River Crossing carved channel (z = 104..136) — IDENTICAL proven coordinates!
   const riverBed = WATER_LEVEL - 0.68 + (fbm2(x * 0.18, z * 0.18, 2) - 0.5) * 0.22;
-  // Carve transverse river gorge across valley
-  let h = (trailElev + valleyWall * campFlat + ridgeNoise * campFlat + microUndul * campFlat);
+  let h = (trailElev + valleyWall * campFlat * sumFlat + ridgeNoise * campFlat * sumFlat + microUndul * campFlat * sumFlat);
   const crossRiverFactor = smoothstep(RIVER_Z_START - 8, RIVER_Z_START + 7, z) * (1 - smoothstep(RIVER_Z_END - 7, RIVER_Z_END + 8, z));
   h = h * (1 - crossRiverFactor * 0.88) + (riverBed + Math.max(0, distTrail - 12) * 0.18) * (crossRiverFactor * 0.88);
 
-  // Summit Ridge ascent beyond river (z = 136..185)
-  const summitClimb = smoothstep(134, 178, z);
-  h += summitClimb * 6.4;
+  // Extended Alpine Ascent: Cedar Ridge (z=136..208) -> Highland Cloud Plateau (z=208..272) -> Eagle's Peak Summit (z=272..326)!
+  const ridgeAscent = smoothstep(134, 185, z) * 6.4;
+  const plateauClimb = smoothstep(182, 232, z) * 7.8;
+  const summitClimb = smoothstep(256, 304, z) * 7.6;
+  h += ridgeAscent + plateauClimb + summitClimb;
 
-  // Smoothly blend basecamp pad at y = 2.25
+  // Flatten Basecamp pad at y = 2.25
   if (campFlat < 1.0) {
     h = 2.25 * (1 - campFlat) + h * campFlat;
+  }
+  // Flatten Eagle's Peak Summit Lookout Plateau cleanly at y = 24.1m
+  if (sumFlat < 1.0) {
+    h = 24.1 * (1 - sumFlat) + h * sumFlat;
+  }
+  return h;
+}
+
+// Smooth driveable bridge deck elevation spanning the rocky Cedar Ridge creek ravine (z = 165..183)!
+export function bridgeDeckHeight(z) {
+  const y0 = _unbridgedRidgeHeight(trailCenterX(BRIDGE_Z_START), BRIDGE_Z_START);
+  const y1 = _unbridgedRidgeHeight(trailCenterX(BRIDGE_Z_END), BRIDGE_Z_END);
+  const t = Math.max(0, Math.min(1, (z - BRIDGE_Z_START) / (BRIDGE_Z_END - BRIDGE_Z_START)));
+  const arch = Math.sin(t * Math.PI) * 0.42;
+  return y0 * (1 - t) + y1 * t + arch;
+}
+
+export function baseTerrainHeight(x, z) {
+  let h = _unbridgedRidgeHeight(x, z);
+  // Carve dramatic rocky mountain creek ravine directly beneath the 3D Timber Bridge (z = 165..183)!
+  const ravineMask = smoothstep(BRIDGE_Z_START - 1.5, BRIDGE_Z_START + 5.0, z) * (1 - smoothstep(BRIDGE_Z_END - 5.0, BRIDGE_Z_END + 1.5, z));
+  if (ravineMask > 0.001) {
+    const cx = trailCenterX(z);
+    const ravineDepth = 3.2 * (1.0 - smoothstep(14.0, 48.0, Math.abs(x - cx)) * 0.45);
+    h -= ravineMask * ravineDepth;
   }
   return h;
 }
@@ -154,11 +194,24 @@ function initResolvedRocks() {
   }
 }
 
-// Authoritative terrain + 3D boulder height, normal & surface query for BOTH physics and placement!
+// Authoritative terrain + timber bridge deck + 3D boulder height, normal & surface query for BOTH physics and placement!
 export function sampleTerrain(x, z) {
   initResolvedRocks();
   let h = baseTerrainHeight(x, z);
   let onBoulder = false;
+  let onBridge = false;
+
+  const cx = trailCenterX(z);
+  const distTrail = Math.abs(x - cx);
+
+  // Physical timber bridge deck collision across the Cedar Ridge ravine (z = 165..183)!
+  if (z >= BRIDGE_Z_START - 0.6 && z <= BRIDGE_Z_END + 0.6 && distTrail <= 3.65) {
+    const deckY = bridgeDeckHeight(z);
+    if (deckY > h) {
+      h = deckY;
+      onBridge = true;
+    }
+  }
 
   // Evaluate exact 3D sculpted boulder elevation overlays so wheels physically climb over boulders!
   for (let i = 0; i < RESOLVED_ROCKS.length; i++) {
@@ -180,9 +233,6 @@ export function sampleTerrain(x, z) {
     }
   }
 
-  // Determine exact zone & surface classification
-  const cx = trailCenterX(z);
-  const distTrail = Math.abs(x - cx);
   const waterDepth = Math.max(0, WATER_LEVEL - h);
   let surface = 'Grass';
   let zone = 'Forest Trail';
@@ -191,17 +241,21 @@ export function sampleTerrain(x, z) {
   else if (z >= MUD_Z_START && z < MUD_Z_END) zone = 'Muddy Forest';
   else if (z >= ROCK_Z_START && z < ROCK_Z_END) zone = 'Rocky Pass';
   else if (z >= RIVER_Z_START && z < RIVER_Z_END) zone = 'River Crossing';
-  else if (z >= RIVER_Z_END) zone = 'Mountain Summit';
+  else if (z >= RIVER_Z_END && z < PLATEAU_Z_START) zone = 'Alpine Cedar Ridge';
+  else if (z >= PLATEAU_Z_START && z < PLATEAU_Z_END) zone = 'Cloud Plateau';
+  else if (z >= PLATEAU_Z_END) zone = "Eagle's Peak Summit";
 
-  if (onBoulder) {
+  if (onBridge) {
+    surface = 'Timber';
+  } else if (onBoulder) {
     surface = 'Rock';
   } else if (waterDepth > 0.06 && z > RIVER_Z_START - 8 && z < RIVER_Z_END + 8) {
     surface = 'Water';
   } else if (z >= MUD_Z_START - 2 && z <= MUD_Z_END + 2 && distTrail < 5.8) {
     surface = distTrail < 3.4 ? 'WetMud' : 'Mud';
-  } else if (z >= ROCK_Z_START - 2 && z <= ROCK_Z_END + 2 && distTrail < 6.5) {
+  } else if (((z >= ROCK_Z_START - 2 && z <= ROCK_Z_END + 2) || (z >= 214 && z <= 246)) && distTrail < 6.5) {
     surface = 'Rock';
-  } else if (distTrail < 4.4 || Math.hypot(x - trailCenterX(0), z) < 9.5) {
+  } else if (distTrail < 4.4 || Math.hypot(x - trailCenterX(0), z) < 9.5 || Math.hypot(x - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER) < 13.5) {
     surface = 'Dirt';
   } else {
     surface = 'Grass';
@@ -226,6 +280,7 @@ export const SURFACE_PHYSICS = {
   WetMud: { grip: 0.42, drag: 0.48, mudRate: 0.48, washRate: 0.0,  label: 'WET MONSOON MUD' },
   Rock:   { grip: 0.86, drag: 0.07, mudRate: 0.01, washRate: 0.0,  label: 'BASALT ROCK' },
   Water:  { grip: 0.56, drag: 0.42, mudRate: 0.00, washRate: 0.55, label: 'RIVER FORD' },
+  Timber: { grip: 0.92, drag: 0.06, mudRate: 0.00, washRate: 0.0,  label: 'TIMBER BRIDGE' },
 };
 
 // Load repeating PBR texture helper
@@ -252,13 +307,14 @@ export class HighlandsWorld {
     this.uniforms = {
       uRainWetness: { value: 0.25 },
       uTime: { value: 0.0 },
+      uSunDir: { value: new THREE.Vector3(0.55, 0.52, 0.65).normalize() },
     };
 
-    // World bounds for terrain & tire track map
-    this.worldMinX = -95;
-    this.worldMaxX = 95;
-    this.worldMinZ = -35;
-    this.worldMaxZ = 195;
+    // Extended World Bounds (260m wide x 420m long Highlands Expedition Valley!)
+    this.worldMinX = -130;
+    this.worldMaxX = 130;
+    this.worldMinZ = -55;
+    this.worldMaxZ = 365;
 
     // Persistent 512x512 world-space Tire Track CanvasTexture!
     this.trackCanvas = document.createElement('canvas');
@@ -278,8 +334,13 @@ export class HighlandsWorld {
     this.foliageMaterials = [];
     this.checkpointMeshes = [];
     this.treeInstances = [];
-    this.solidColliders = []; // { x, z, r, kind } for real tree/cliff/tent/truck physical collisions!
-    this.winchAnchors = [];   // { x, y, z, label } for real 3D tree & rock winch attachment points!
+    this.solidColliders = [];
+    this.winchAnchors = [];
+    this.godRayGroup = null;
+    this.valleyClouds = [];
+    this.beaconLights = [];
+    this.radarDish = null;
+    this.campfireLight = null;
   }
 
   stampTireTrack(wheelIdx, x, z, intensity, widthMeters = 0.34) {
@@ -319,16 +380,19 @@ export class HighlandsWorld {
   async build() {
     this._buildTerrainMesh();
     this._buildDistantMountains();
+    this._buildValleyCloudBanks();
     this._buildRiverWater();
     this._buildWaterfall();
     await this._buildBouldersAndProps();
+    this._buildAreaBackgroundLandmarks();
     await this._buildFarBankExpeditionTruck();
     await this._buildInstancedForest();
+    this._buildVolumetricSunbeams();
     this._buildExpeditionGates();
   }
 
   _buildTerrainMesh() {
-    const segX = 128, segZ = 160;
+    const segX = 148, segZ = 220;
     const sizeX = this.worldMaxX - this.worldMinX;
     const sizeZ = this.worldMaxZ - this.worldMinZ;
     const geom = new THREE.PlaneGeometry(sizeX, sizeZ, segX, segZ);
@@ -337,7 +401,7 @@ export class HighlandsWorld {
     const pos = geom.attributes.position;
     const splats = new Float32Array(pos.count * 4);
 
-    // Displace vertices with continuous Highlands heightfield + store splat weights (R=Dirt, G=Mud, B=Rock, A=Grass)
+    // Displace vertices with continuous 420m Highlands heightfield + store splat weights (R=Dirt, G=Mud, B=Rock, A=Grass)
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + (this.worldMinX + this.worldMaxX) * 0.5;
       const z = pos.getZ(i) + (this.worldMinZ + this.worldMaxZ) * 0.5;
@@ -347,16 +411,21 @@ export class HighlandsWorld {
       const cx = trailCenterX(z);
       const distTrail = Math.abs(x - cx);
       const campDist = Math.hypot(x - trailCenterX(0), z);
+      const sumDist = Math.hypot(x - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER);
       const nVar = (fbm2(x * 0.09, z * 0.09, 2) - 0.5) * 1.6;
 
-      // Compute organic splat weights (zero sharp stripes!)
-      let wDirt = Math.max(smoothstep(5.6, 2.2, distTrail + nVar), smoothstep(11.5, 5.5, campDist));
+      let wDirt = Math.max(
+        smoothstep(5.6, 2.2, distTrail + nVar),
+        smoothstep(11.5, 5.5, campDist),
+        smoothstep(15.5, 7.5, sumDist)
+      );
       let wMud = smoothstep(MUD_Z_START - 4, MUD_Z_START + 5, z) * (1 - smoothstep(MUD_Z_END - 5, MUD_Z_END + 4, z)) * smoothstep(7.6, 2.6, distTrail + nVar * 0.8);
       let wRock = smoothstep(ROCK_Z_START - 3, ROCK_Z_START + 5, z) * (1 - smoothstep(ROCK_Z_END - 5, ROCK_Z_END + 3, z)) * smoothstep(9.5, 3.0, distTrail + nVar);
-      // Craggy rocky gorge banks & riverbed rock lining across the entire river crossing
+      // Craggy rocky gorge banks, bridge ravine rocks & high-altitude Cloud Plateau granite trails!
       const riverMask = smoothstep(RIVER_Z_START - 9, RIVER_Z_START + 3, z) * (1 - smoothstep(RIVER_Z_END - 3, RIVER_Z_END + 10, z));
-      wRock = Math.max(wRock, riverMask * 0.92);
-      // Reduce dirt where mud or rock dominates
+      const ravineRock = smoothstep(BRIDGE_Z_START - 2, BRIDGE_Z_START + 4, z) * (1 - smoothstep(BRIDGE_Z_END - 4, BRIDGE_Z_END + 2, z)) * 0.88;
+      const plateauRock = smoothstep(210, 224, z) * (1 - smoothstep(254, 274, z)) * smoothstep(10.5, 3.2, distTrail + nVar) * 0.72;
+      wRock = Math.max(wRock, riverMask * 0.92, ravineRock, plateauRock);
       wDirt *= (1 - Math.min(1, wMud * 0.94 + wRock * 0.84));
       let wGrass = Math.max(0.0, 1.0 - (wDirt + wMud + wRock));
 
@@ -388,7 +457,7 @@ export class HighlandsWorld {
       color: 0xffffff,
       roughness: 0.88,
       metalness: 0.0,
-      envMapIntensity: 0.14,
+      envMapIntensity: 0.16,
     });
 
     mat.onBeforeCompile = (shader) => {
@@ -486,7 +555,6 @@ export class HighlandsWorld {
           float slopeR = smoothstep(0.84, 0.56, vWorldNrm.y);
           float baseRgh = mix(rDirt * rw.x + rMud * rw.y + rRock * rw.z + 0.88 * rw.w, rRock, slopeR);
           float puddleNoise = smoothstep(0.72, 0.88, terrainNoise(vWorldPos.xz * 0.34));
-          // Earthy damp mud (0.50..0.72) with localized wet puddles (0.34) — ZERO pale sky-mirror lake!
           float wetRgh = mix(baseRgh, 0.44, clamp(uRainWetness * puddleNoise * 0.65 + rw.y * 0.42, 0.0, 0.70));
           roughnessFactor = clamp(wetRgh, 0.42, 0.96);
         `)
@@ -511,16 +579,16 @@ export class HighlandsWorld {
   }
 
   _buildDistantMountains() {
-    // Smooth 360-degree layered misty alpine mountain range horizon (clean DoubleSide, ZERO floating sky edges!)
-    const radialSegs = 96;
-    const rings = 4;
+    // Grand 5-Ring 360-degree Extended Western Ghats / Alpine Mountain Panorama stretching 940m into the horizon!
+    const radialSegs = 128;
+    const rings = 5;
     const positions = [];
     const colors = [];
     const indices = [];
 
-    const ringRadii = [148, 196, 255, 325];
-    const ringAmp   = [0.0, 22.0, 42.0, 56.0];
-    const centerZ = 82.0;
+    const ringRadii = [235, 345, 495, 695, 940];
+    const ringAmp   = [0.0, 38.0, 74.0, 114.0, 152.0];
+    const centerZ = 155.0;
 
     for (let ri = 0; ri < rings; ri++) {
       const r = ringRadii[ri];
@@ -528,16 +596,19 @@ export class HighlandsWorld {
       for (let si = 0; si <= radialSegs; si++) {
         const ang = (si / radialSegs) * Math.PI * 2;
         const x = Math.cos(ang) * r;
-        const z = centerZ + Math.sin(ang) * r * 1.15;
-        const n1 = fbm2(x * 0.009 + 4.2, z * 0.009 - 2.1, 4);
-        const ridge = 1.0 - Math.abs(fbm2(x * 0.015 - 7.1, z * 0.015 + 3.4, 3) * 2.0 - 1.0);
-        const y = ri === 0 ? -24.0 : (2.0 + (n1 * 0.58 + ridge * ridge * 0.48) * amp);
+        const z = centerZ + Math.sin(ang) * r * 1.12;
+        const n1 = fbm2(x * 0.0042 + 4.2, z * 0.0042 - 2.1, 5);
+        const ridge = 1.0 - Math.abs(fbm2(x * 0.0075 - 7.1, z * 0.0075 + 3.4, 4) * 2.0 - 1.0);
+        const subPeak = fbm2(x * 0.014, z * 0.014, 3);
+        const y = ri === 0 ? -36.0 : (6.0 + (n1 * 0.48 + ridge * ridge * 0.42 + subPeak * 0.16) * amp);
         positions.push(x, y, z);
 
-        const peakT = smoothstep(14.0, 46.0, y);
-        const cR = 0.16 + peakT * 0.18;
-        const cG = 0.21 + peakT * 0.17;
-        const cB = 0.18 + peakT * 0.20;
+        // Rich multi-zone alpine gradient: deep emerald pine forest slopes -> slate granite cliffs -> warm sunlit ridges!
+        const rockT = smoothstep(26.0, 82.0, y);
+        const crestT = smoothstep(82.0, 138.0, y);
+        const cR = 0.14 + rockT * 0.22 + crestT * 0.22;
+        const cG = 0.21 + rockT * 0.18 + crestT * 0.21;
+        const cB = 0.16 + rockT * 0.21 + crestT * 0.24;
         colors.push(cR, cG, cB);
       }
     }
@@ -571,9 +642,43 @@ export class HighlandsWorld {
     this.group.add(mtnMesh);
   }
 
+  _buildValleyCloudBanks() {
+    // Soft drifting low-altitude mountain cloud banks floating along distant mountain ridges & below Cloud Plateau!
+    const cloudTex = this.texLoader.load(TEX_BASE + 'particle_dust_puff.png');
+    cloudTex.colorSpace = THREE.SRGBColorSpace;
+    const spots = [
+      { x: -120, y: 26, z: 95,  sx: 95, sy: 24 },
+      { x:  135, y: 30, z: 145, sx: 110, sy: 26 },
+      { x: -150, y: 36, z: 230, sx: 125, sy: 28 },
+      { x:  145, y: 38, z: 260, sx: 120, sy: 28 },
+      { x:   15, y: 46, z: 420, sx: 165, sy: 34 },
+      { x: -195, y: 52, z: 360, sx: 150, sy: 32 },
+      { x:  215, y: 50, z: 350, sx: 155, sy: 32 },
+      { x:  -90, y: 21, z: 242, sx: 68,  sy: 16 },
+      { x:   86, y: 22, z: 274, sx: 74,  sy: 17 },
+      { x:  -55, y: 29, z: -135, sx: 120, sy: 28 },
+    ];
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i];
+      const mat = new THREE.SpriteMaterial({
+        map: cloudTex,
+        color: 0xeaf2f6,
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false,
+        fog: true,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(s.x, s.y, s.z);
+      sp.scale.set(s.sx, s.sy, 1);
+      sp.userData = { baseX: s.x, baseY: s.y, phase: i * 1.13, speed: 0.16 + (i % 3) * 0.05 };
+      sp.name = 'ValleyCloudBank';
+      this.group.add(sp);
+      this.valleyClouds.push(sp);
+    }
+  }
+
   _buildRiverWater() {
-    // Genuine Real-Time Planar Reflection Mountain River using Three.js Water.js (256x256 mobile-friendly crisp RT!)
-    // Reflects the actual 3D fractured rocky cliffs, pine trees, far expedition truck, and sky!
     const geom = new THREE.PlaneGeometry(165, 52);
     const waterNormals = loadTex(this.texLoader, THREE_TEX_BASE + 'waternormals.jpg', false, 1);
     waterNormals.wrapS = THREE.RepeatWrapping;
@@ -599,6 +704,14 @@ export class HighlandsWorld {
   }
 
   syncLighting(sunDir, sunColorHexOrColor, isNight = false) {
+    if (sunDir) this.uniforms.uSunDir.value.copy(sunDir).normalize();
+    if (this.godRayGroup) {
+      this.godRayGroup.visible = !isNight && this._lastQualityTier !== 'LOW';
+    }
+    for (const sp of this.valleyClouds) {
+      sp.material.color.setHex(isNight ? 0x263547 : 0xeaf2f6);
+      sp.material.opacity = isNight ? 0.14 : 0.26;
+    }
     if (!this.waterMesh || !this.waterMesh.material || !this.waterMesh.material.uniforms) return;
     const u = this.waterMesh.material.uniforms;
     if (u.sunDirection && sunDir) u.sunDirection.value.copy(sunDir).normalize();
@@ -763,18 +876,19 @@ export class HighlandsWorld {
       this.winchAnchors.push({ x: wx, y: baseTerrainHeight(wx, c.z) + 1.2, z: c.z, label: 'ROCK OUTCROP' });
     }
 
-    // Grounded hillside outcrops along Rocky Pass & outer ridges (strictly embedded deep so ZERO floating!)
-    for (let i = 0; i < 34; i++) {
-      const z = 14 + rnd() * 164;
+    // Grounded hillside outcrops across the full 340m expedition canyon, Cloud Plateau & Eagle's Peak ridges!
+    for (let i = 0; i < 62; i++) {
+      const z = 14 + rnd() * 316;
       const side = rnd() < 0.5 ? -1 : 1;
-      const isRocks = (z > 66 && z < 104);
-      const lat = side * ((isRocks ? 10.5 : 15.5) + rnd() * 18.0);
+      const isRocks = (z > 66 && z < 104) || (z > 205 && z < 285);
+      const lat = side * ((isRocks ? 10.5 : 15.5) + rnd() * 24.0);
       const wx = trailCenterX(z) + lat;
-      const sc = 0.65 + rnd() * 0.72;
+      if (Math.hypot(wx - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER) < 16.0) continue;
+      const sc = 0.65 + rnd() * 0.85;
       const wy = baseTerrainHeight(wx, z) - 2.4 * sc;
       dummy.position.set(wx, wy, z);
       dummy.rotation.set((rnd() - 0.5) * 0.10, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.10);
-      dummy.scale.set(sc * (0.9 + rnd() * 0.3), sc * (0.78 + rnd() * 0.38), sc * (0.9 + rnd() * 0.3));
+      dummy.scale.set(sc * (0.9 + rnd() * 0.35), sc * (0.78 + rnd() * 0.45), sc * (0.9 + rnd() * 0.35));
       dummy.updateMatrix();
       if (i % 2 === 0) cliffAMats.push(dummy.matrix.clone());
       else cliffBMats.push(dummy.matrix.clone());
@@ -804,15 +918,16 @@ export class HighlandsWorld {
     addInstRock(cliffAGeo, cliffAMats, 'InstancedCanyonCliffsA', true);
     addInstRock(cliffBGeo, cliffBMats, 'InstancedCanyonCliffsB', true);
 
-    // 3. Grounded Riverbed & Gentle Trail-Shoulder Rock Cobbles (strictly on gentle slopes, deeply embedded — ZERO floating!)
+    // 3. Grounded Riverbed & Trail-Shoulder Rock Cobbles across the full 320m route!
     const cobbleMats = [];
-    for (let i = 0; i < 68; i++) {
+    for (let i = 0; i < 110; i++) {
       const inRiver = i < 42;
-      const z = inRiver ? (103 + rnd() * 36) : (16 + rnd() * 155);
+      const z = inRiver ? (103 + rnd() * 36) : (16 + rnd() * 295);
+      if (z > BRIDGE_Z_START - 2 && z < BRIDGE_Z_END + 2 && !inRiver) continue;
       const side = rnd() < 0.5 ? -1 : 1;
       const lat = inRiver
         ? (side * (2.6 + rnd() * 8.5))
-        : (side * (4.0 + rnd() * 3.4));
+        : (side * (4.1 + rnd() * 4.0));
       const wx = trailCenterX(z) + lat;
       const wy = baseTerrainHeight(wx, z);
       const s = 0.32 + rnd() * 0.72;
@@ -824,21 +939,21 @@ export class HighlandsWorld {
     }
     addInstRock(cobbleGeo, cobbleMats, 'InstancedRiverCobbles', true);
 
-    // 4. Weathered Deadwood Snags & Half-Submerged Riverbank Deadfall Logs (IMG_4315 signature detail!)
+    // 4. Weathered Deadwood Snags & Half-Submerged Riverbank Deadfall Logs
     const snagMats = [];
     const riverLogs = [
-      // Fallen weathered logs protruding organically out of the river near the ford!
       { z: 113.5, lat: -3.9, rx: 1.24, ry: 0.7,  rz: 0.28, s: 0.88 },
       { z: 116.8, lat:  4.6, rx: 1.32, ry: -1.1, rz: -0.22, s: 0.96 },
       { z: 124.2, lat: -4.8, rx: 1.18, ry: 2.2,  rz: 0.35, s: 1.05 },
       { z: 128.5, lat:  5.1, rx: 1.28, ry: -2.4, rz: -0.18, s: 0.92 },
-      // Standing bleached dead conifer snags along rocky gorge banks
       { z: 111.0, lat: -10.4, rx: 0.08, ry: 0.4,  rz: -0.12, s: 1.15 },
       { z: 138.0, lat: -9.8,  rx: -0.06, ry: 1.9, rz: 0.10, s: 1.25 },
       { z: 144.0, lat:  10.2, rx: 0.05, ry: 2.8,  rz: -0.08, s: 1.30 },
       { z: 54.0,  lat: -6.8,  rx: 1.35, ry: 0.6,  rz: 0.15, s: 0.95 },
       { z: 62.0,  lat:  7.2,  rx: 0.07, ry: 1.4,  rz: -0.10, s: 1.15 },
       { z: 88.0,  lat: -8.9,  rx: -0.05, ry: 2.5, rz: 0.11, s: 1.20 },
+      { z: 192.0, lat: -9.4,  rx: 0.06, ry: 1.1,  rz: -0.08, s: 1.35 },
+      { z: 254.0, lat:  9.8,  rx: -0.08, ry: 2.2, rz: 0.10, s: 1.25 },
     ];
     for (const lg of riverLogs) {
       const wx = trailCenterX(lg.z) + lg.lat;
@@ -881,13 +996,417 @@ export class HighlandsWorld {
     this.campLight = campLight;
   }
 
+  _buildAreaBackgroundLandmarks() {
+    // Rich iconic architectural & wilderness landmarks populating EVERY zone from Basecamp to Eagle's Peak!
+    const timberMat = new THREE.MeshStandardMaterial({ color: 0x5c4833, roughness: 0.88, metalness: 0.04 });
+    const darkTimber = new THREE.MeshStandardMaterial({ color: 0x3b2f22, roughness: 0.92, metalness: 0.04 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x525a60, roughness: 0.48, metalness: 0.72 });
+    const rustSteel = new THREE.MeshStandardMaterial({ color: 0x4b4036, roughness: 0.68, metalness: 0.52 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2f3b32, roughness: 0.58, metalness: 0.35 });
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x747774, roughness: 0.92, metalness: 0.04 });
+    const beaconRedMat = new THREE.MeshStandardMaterial({ color: 0xff3b22, emissive: 0xff2810, emissiveIntensity: 2.2, roughness: 0.2 });
+    const warmWindowMat = new THREE.MeshStandardMaterial({ color: 0xffdfa8, emissive: 0xffb858, emissiveIntensity: 1.15, roughness: 0.22 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0xd97a26, roughness: 0.52, metalness: 0.15 });
+
+    // =========================================================================
+    // A) HIGHLANDS BASECAMP BACKGROUND: Radio Comms Tower + Timber Supply Shed + Warm Campfire!
+    // =========================================================================
+    const towerGrp = new THREE.Group();
+    towerGrp.name = 'BasecampRadioTower';
+    const twX = trailCenterX(0) - 10.8;
+    const twZ = -5.2;
+    const twY = baseTerrainHeight(twX, twZ);
+    towerGrp.position.set(twX, twY, twZ);
+    for (const [lx, lz] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 14.2, 6), steelMat);
+      leg.position.set(lx * 0.55, 7.0, lz * 0.55);
+      leg.rotation.z = lx > 0 ? 0.05 : -0.05;
+      leg.rotation.x = lz > 0 ? -0.05 : 0.05;
+      leg.castShadow = true;
+      towerGrp.add(leg);
+    }
+    for (let h = 1.6; h <= 13.0; h += 2.2) {
+      const wRing = Math.max(0.45, 1.45 - h * 0.075);
+      const ring = new THREE.Mesh(new THREE.BoxGeometry(wRing, 0.08, wRing), steelMat);
+      ring.position.y = h;
+      towerGrp.add(ring);
+    }
+    // Microwave relay dishes + antenna mast + blinking red aviation warning light
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.18, 0.24, 16), new THREE.MeshStandardMaterial({ color: 0xd6dad8, roughness: 0.42, metalness: 0.35 }));
+    dish.rotation.x = Math.PI * 0.46;
+    dish.position.set(0.35, 11.4, 0.55);
+    towerGrp.add(dish);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 3.2, 6), steelMat);
+    mast.position.y = 15.2;
+    towerGrp.add(mast);
+    const twBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), beaconRedMat.clone());
+    twBeacon.position.y = 16.85;
+    towerGrp.add(twBeacon);
+    this.beaconLights.push(twBeacon);
+    this.group.add(towerGrp);
+    this.solidColliders.push({ x: twX, z: twZ, r: 1.4, kind: 'camp' });
+
+    // Timber Expedition Supply Shelter on eastern edge of Basecamp
+    const shedGrp = new THREE.Group();
+    shedGrp.name = 'BasecampSupplyShelter';
+    const shX = trailCenterX(0) + 8.6;
+    const shZ = -3.8;
+    shedGrp.position.set(shX, baseTerrainHeight(shX, shZ), shZ);
+    shedGrp.rotation.y = -0.35;
+    for (const px of [-2.1, 2.1]) {
+      for (const pz of [-1.4, 1.4]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.9, 0.18), darkTimber);
+        post.position.set(px, 1.45, pz);
+        post.castShadow = true;
+        shedGrp.add(post);
+      }
+    }
+    const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.16, 3.6), roofMat);
+    shedRoof.position.set(0, 2.95, 0);
+    shedRoof.rotation.x = 0.14;
+    shedRoof.castShadow = true;
+    shedGrp.add(shedRoof);
+    const backPlanks = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.6, 0.12), timberMat);
+    backPlanks.position.set(0, 1.35, -1.42);
+    backPlanks.castShadow = true;
+    shedGrp.add(backPlanks);
+    // Stacked red/olive fuel drums & supply crates inside shelter
+    const drumGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.88, 12);
+    for (let d = 0; d < 3; d++) {
+      const dm = new THREE.Mesh(drumGeo, d === 1 ? accentMat : roofMat);
+      dm.position.set(-1.3 + d * 0.66, 0.44, -0.55);
+      dm.castShadow = true;
+      shedGrp.add(dm);
+    }
+    this.group.add(shedGrp);
+    this.solidColliders.push({ x: shX, z: shZ, r: 2.3, kind: 'camp' });
+
+    // Stone-ringed glowing Expedition Campfire beside Basecamp tent
+    const cfX = trailCenterX(0) - 2.9;
+    const cfZ = 5.4;
+    const cfY = baseTerrainHeight(cfX, cfZ);
+    const cfGrp = new THREE.Group();
+    cfGrp.name = 'BasecampCampfire';
+    cfGrp.position.set(cfX, cfY, cfZ);
+    for (let i = 0; i < 9; i++) {
+      const ang = (i / 9) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), concreteMat);
+      st.position.set(Math.cos(ang) * 0.62, 0.10, Math.sin(ang) * 0.62);
+      st.scale.set(1.2, 0.65, 1.0);
+      cfGrp.add(st);
+    }
+    for (let i = 0; i < 4; i++) {
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.95, 6), darkTimber);
+      lg.position.set(0, 0.14, 0);
+      lg.rotation.set(0.95, i * 0.78, 0.35);
+      cfGrp.add(lg);
+    }
+    const ember = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xff7a22, emissive: 0xff5a12, emissiveIntensity: 2.4, roughness: 0.4 })
+    );
+    ember.scale.set(1.3, 0.55, 1.3);
+    ember.position.y = 0.12;
+    cfGrp.add(ember);
+    this.campfireLight = new THREE.PointLight(0xff8a32, 2.2, 11, 1.8);
+    this.campfireLight.position.set(0, 0.65, 0);
+    cfGrp.add(this.campfireLight);
+    this.group.add(cfGrp);
+
+    // =========================================================================
+    // B) MUDDY FOREST LOGGING TIMBER PILES & RIVER CROSSING TIMBER BRIDGE RUIN PIERS
+    // =========================================================================
+    const logStackGeo = new THREE.CylinderGeometry(0.22, 0.25, 4.8, 8);
+    logStackGeo.rotateZ(Math.PI / 2);
+    for (const [lz, side] of [[44, 1], [60, -1], [152, 1]]) {
+      const lx = trailCenterX(lz) + side * 6.8;
+      const ly = baseTerrainHeight(lx, lz);
+      const pile = new THREE.Group();
+      pile.position.set(lx, ly, lz);
+      pile.rotation.y = side * 0.35;
+      for (let row = 0; row < 3; row++) {
+        const count = 4 - row;
+        for (let k = 0; k < count; k++) {
+          const lg = new THREE.Mesh(logStackGeo, timberMat);
+          lg.position.set(0, 0.22 + row * 0.36, (k - (count - 1) * 0.5) * 0.46);
+          lg.castShadow = true;
+          lg.receiveShadow = true;
+          pile.add(lg);
+        }
+      }
+      this.group.add(pile);
+      this.solidColliders.push({ x: lx, z: lz, r: 2.2, kind: 'camp' });
+    }
+
+    // Weathered timber piling ruins flanking the River Ford (tells an expedition story!)
+    for (const rz of [110, 128]) {
+      for (const side of [-1, 1]) {
+        const px = trailCenterX(rz) + side * 7.8;
+        for (let p = 0; p < 3; p++) {
+          const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 2.8 + p * 0.3, 8), darkTimber);
+          piling.position.set(px + p * side * 0.65, WATER_LEVEL + 0.35, rz + (p - 1) * 0.4);
+          piling.rotation.z = (p - 1) * 0.08;
+          piling.castShadow = true;
+          this.group.add(piling);
+        }
+      }
+    }
+
+    // =========================================================================
+    // C) DRIVEABLE 3D TIMBER EXPEDITION CANYON BRIDGE (GPU-Instanced for Mobile 60 FPS!)
+    // =========================================================================
+    const bridgeGrp = new THREE.Group();
+    bridgeGrp.name = 'CedarRidgeTimberBridge';
+    const plankGeo = new THREE.BoxGeometry(7.2, 0.16, 0.58);
+    const curbGeo = new THREE.BoxGeometry(0.32, 0.24, 0.72);
+    const postGeo = new THREE.BoxGeometry(0.16, 1.15, 0.16);
+    const pilingGeo = new THREE.CylinderGeometry(0.18, 0.22, 1.0, 8);
+    const nPlanks = 28;
+    const plankCount = nPlanks + 1;
+    const postRows = Math.floor(nPlanks / 4) + 1;
+
+    const plankInst = new THREE.InstancedMesh(plankGeo, timberMat, plankCount);
+    plankInst.receiveShadow = true;
+    const curbInst = new THREE.InstancedMesh(curbGeo, darkTimber, plankCount * 2);
+    const postInst = new THREE.InstancedMesh(postGeo, darkTimber, postRows * 2);
+    const pilingInst = new THREE.InstancedMesh(pilingGeo, darkTimber, postRows * 2);
+    const bm = new THREE.Matrix4();
+    const bq = new THREE.Quaternion();
+    const bp = new THREE.Vector3();
+    const bs = new THREE.Vector3(1, 1, 1);
+    const upY = new THREE.Vector3(0, 1, 0);
+    const colA = new THREE.Color(0x9a7a56), colB = new THREE.Color(0x785d40);
+    let ci = 0, pi = 0;
+
+    for (let i = 0; i <= nPlanks; i++) {
+      const z = BRIDGE_Z_START + (i / nPlanks) * (BRIDGE_Z_END - BRIDGE_Z_START);
+      const cx = trailCenterX(z);
+      const dy = bridgeDeckHeight(z);
+      const tang = trailTangent(z);
+      const yaw = Math.atan2(tang.x, tang.z);
+      bq.setFromAxisAngle(upY, yaw);
+
+      bp.set(cx, dy - 0.08, z);
+      bs.set(1, 1, 1);
+      bm.compose(bp, bq, bs);
+      plankInst.setMatrixAt(i, bm);
+      plankInst.setColorAt(i, (i % 2 === 0) ? colA : colB);
+
+      for (const side of [-1, 1]) {
+        const ox = Math.cos(yaw) * side * 3.45;
+        const oz = -Math.sin(yaw) * side * 3.45;
+        bp.set(cx + ox, dy + 0.10, z + oz);
+        bm.compose(bp, bq, bs);
+        curbInst.setMatrixAt(ci++, bm);
+
+        if (i % 4 === 0 && pi < postRows * 2) {
+          bp.set(cx + ox * 1.03, dy + 0.55, z + oz * 1.03);
+          bm.compose(bp, bq, bs);
+          postInst.setMatrixAt(pi, bm);
+
+          const groundY = baseTerrainHeight(cx + ox * 0.85, z + oz * 0.85);
+          const legH = Math.max(0.8, dy - groundY + 0.8);
+          bp.set(cx + ox * 0.85, dy - legH * 0.5, z + oz * 0.85);
+          bs.set(1, legH, 1);
+          bm.compose(bp, bq, bs);
+          pilingInst.setMatrixAt(pi, bm);
+          bs.set(1, 1, 1);
+          pi++;
+        }
+      }
+    }
+    plankInst.instanceMatrix.needsUpdate = true;
+    if (plankInst.instanceColor) plankInst.instanceColor.needsUpdate = true;
+    curbInst.instanceMatrix.needsUpdate = true;
+    postInst.instanceMatrix.needsUpdate = true;
+    pilingInst.instanceMatrix.needsUpdate = true;
+    bridgeGrp.add(plankInst, curbInst, postInst, pilingInst);
+
+    // Bridge longitudinal handrail beams (14 segments -> 1 InstancedMesh!)
+    const railGeo = new THREE.BoxGeometry(0.12, 0.12, 1.0);
+    const railSegs = Math.ceil(nPlanks / 4) * 2;
+    const railInst = new THREE.InstancedMesh(railGeo, timberMat, railSegs);
+    const rObj = new THREE.Object3D();
+    let ri = 0;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < nPlanks; i += 4) {
+        const zA = BRIDGE_Z_START + (i / nPlanks) * (BRIDGE_Z_END - BRIDGE_Z_START);
+        const zB = BRIDGE_Z_START + (Math.min(nPlanks, i + 4) / nPlanks) * (BRIDGE_Z_END - BRIDGE_Z_START);
+        const tA = trailTangent(zA), tB = trailTangent(zB);
+        const yA = Math.atan2(tA.x, tA.z), yB = Math.atan2(tB.x, tB.z);
+        const pA = new THREE.Vector3(trailCenterX(zA) + Math.cos(yA) * side * 3.55, bridgeDeckHeight(zA) + 0.96, zA - Math.sin(yA) * side * 3.55);
+        const pB = new THREE.Vector3(trailCenterX(zB) + Math.cos(yB) * side * 3.55, bridgeDeckHeight(zB) + 0.96, zB - Math.sin(yB) * side * 3.55);
+        const len = pA.distanceTo(pB);
+        rObj.position.copy(pA).add(pB).multiplyScalar(0.5);
+        rObj.scale.set(1, 1, len);
+        rObj.lookAt(pB);
+        rObj.updateMatrix();
+        if (ri < railSegs) railInst.setMatrixAt(ri++, rObj.matrix);
+      }
+    }
+    railInst.instanceMatrix.needsUpdate = true;
+    bridgeGrp.add(railInst);
+    this.group.add(bridgeGrp);
+
+    // =========================================================================
+    // D) HIGHLAND CLOUD PLATEAU STACKED STONE CAIRNS (GPU-Instanced!)
+    // =========================================================================
+    const cairnSpots = [[212, 1], [234, -1], [258, 1], [278, -1]];
+    const cairnInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), concreteMat, cairnSpots.length * 5);
+    let ki = 0;
+    for (const [cz, side] of cairnSpots) {
+      const cx = trailCenterX(cz) + side * 5.2;
+      const cy = baseTerrainHeight(cx, cz);
+      for (let k = 0; k < 5; k++) {
+        const s = (0.56 - k * 0.095) / 0.5;
+        bp.set(cx, cy + 0.22 + k * 0.34, cz);
+        bq.setFromAxisAngle(upY, k * 0.9);
+        bs.set(s * 1.25, s * 0.58, s * 1.15);
+        bm.compose(bp, bq, bs);
+        cairnInst.setMatrixAt(ki++, bm);
+      }
+    }
+    cairnInst.instanceMatrix.needsUpdate = true;
+    this.group.add(cairnInst);
+
+    // =========================================================================
+    // E) EAGLE'S PEAK SUMMIT (z = 308): 3D FOREST FIRE LOOKOUT TOWER + HELIPAD + RADAR + BEACON!
+    // =========================================================================
+    const sumCx = trailCenterX(SUMMIT_Z_CENTER);
+    const sumY = baseTerrainHeight(sumCx, SUMMIT_Z_CENTER);
+
+    // Concrete Helipad Pad with bold yellow "H" ring right at summit turn-around
+    const heliCanvas = document.createElement('canvas');
+    heliCanvas.width = 256; heliCanvas.height = 256;
+    const hctx = heliCanvas.getContext('2d');
+    hctx.fillStyle = '#4c504e';
+    hctx.fillRect(0, 0, 256, 256);
+    hctx.strokeStyle = '#e0a028';
+    hctx.lineWidth = 14;
+    hctx.beginPath();
+    hctx.arc(128, 128, 102, 0, Math.PI * 2);
+    hctx.stroke();
+    hctx.fillStyle = '#e8e4d8';
+    hctx.font = 'bold 124px sans-serif';
+    hctx.textAlign = 'center';
+    hctx.textBaseline = 'middle';
+    hctx.fillText('H', 128, 134);
+    const heliTex = new THREE.CanvasTexture(heliCanvas);
+    heliTex.colorSpace = THREE.SRGBColorSpace;
+    const helipad = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.2, 5.4, 0.14, 28),
+      [concreteMat, new THREE.MeshStandardMaterial({ map: heliTex, roughness: 0.85 }), concreteMat]
+    );
+    helipad.position.set(sumCx - 2.4, sumY + 0.05, SUMMIT_Z_CENTER + 2.0);
+    helipad.receiveShadow = true;
+    helipad.name = 'SummitHelipad';
+    this.group.add(helipad);
+
+    // Iconic 11m 3D Forest Fire Lookout Tower overlooking the entire 940m mountain range!
+    const lookout = new THREE.Group();
+    lookout.name = 'EaglesPeakLookoutTower';
+    const lkX = sumCx + 7.2;
+    const lkZ = SUMMIT_Z_CENTER + 5.5;
+    const lkY = baseTerrainHeight(lkX, lkZ);
+    lookout.position.set(lkX, lkY, lkZ);
+    lookout.rotation.y = -0.45;
+
+    // 4 cross-braced structural timber/steel legs
+    const legOff = 1.95;
+    for (const [lx, lz] of [[-legOff, -legOff], [legOff, -legOff], [-legOff, legOff], [legOff, legOff]]) {
+      const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.8, 0.24), darkTimber);
+      stilt.position.set(lx, 3.4, lz);
+      stilt.castShadow = true;
+      lookout.add(stilt);
+    }
+    // Cross X-bracing & intermediate landing deck
+    const midDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 4.4), timberMat);
+    midDeck.position.y = 3.2;
+    lookout.add(midDeck);
+    for (const side of [-1, 1]) {
+      const br1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 4.9, 0.10), rustSteel);
+      br1.position.set(0, 4.8, side * legOff);
+      br1.rotation.z = 0.65;
+      lookout.add(br1);
+      const br2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 4.9, 0.10), rustSteel);
+      br2.position.set(0, 4.8, side * legOff);
+      br2.rotation.z = -0.65;
+      lookout.add(br2);
+    }
+    // Upper wraparound catwalk balcony + safety railing
+    const catwalk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.20, 5.6), timberMat);
+    catwalk.position.y = 6.75;
+    catwalk.castShadow = true;
+    lookout.add(catwalk);
+    for (const railPos of [[0, 7.6, 2.72, 5.6, 0.08, 0.08], [0, 7.6, -2.72, 5.6, 0.08, 0.08], [2.72, 7.6, 0, 0.08, 0.08, 5.6], [-2.72, 7.6, 0, 0.08, 0.08, 5.6]]) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(railPos[3], railPos[4], railPos[5]), steelMat);
+      r.position.set(railPos[0], railPos[1], railPos[2]);
+      lookout.add(r);
+    }
+    // Lookout Watch Cabin (lower timber walls + panoramic windows with architectural dark corner/center mullions + roof!)
+    const cabBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.15, 3.8), timberMat);
+    cabBase.position.y = 7.42;
+    cabBase.castShadow = true;
+    lookout.add(cabBase);
+    const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(3.64, 1.25, 3.64), warmWindowMat);
+    cabGlass.position.y = 8.60;
+    lookout.add(cabGlass);
+    // Crisp dark timber corner & mid window mullions framing the panoramic glass!
+    for (const [mx, mz] of [[-1.85, -1.85], [1.85, -1.85], [-1.85, 1.85], [1.85, 1.85], [0, 1.85], [0, -1.85], [1.85, 0], [-1.85, 0]]) {
+      const mul = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.32, 0.14), darkTimber);
+      mul.position.set(mx, 8.60, mz);
+      lookout.add(mul);
+    }
+    const cabHeader = new THREE.Mesh(new THREE.BoxGeometry(3.92, 0.16, 3.92), darkTimber);
+    cabHeader.position.y = 9.24;
+    lookout.add(cabHeader);
+    const cabRoof = new THREE.Mesh(new THREE.ConeGeometry(3.65, 1.85, 4), roofMat);
+    cabRoof.position.y = 10.18;
+    cabRoof.rotation.y = Math.PI * 0.25;
+    cabRoof.castShadow = true;
+    lookout.add(cabRoof);
+
+    // Rotating Weather Radar Dish & Blinking Red Aviation Summit Beacon!
+    const radarGroup = new THREE.Group();
+    radarGroup.position.set(0, 11.2, 0);
+    const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.4, 8), steelMat);
+    radarMast.position.y = 0.5;
+    const radarBar = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 0.14), new THREE.MeshStandardMaterial({ color: 0xe6eae8, roughness: 0.35, metalness: 0.5 }));
+    radarBar.position.y = 1.05;
+    radarGroup.add(radarMast, radarBar);
+    lookout.add(radarGroup);
+    this.radarDish = radarGroup;
+
+    const sumBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), beaconRedMat.clone());
+    sumBeacon.position.set(0, 12.6, 0);
+    lookout.add(sumBeacon);
+    this.beaconLights.push(sumBeacon);
+
+    const lookoutGlow = new THREE.PointLight(0xffbe66, 3.0, 22, 1.6);
+    lookoutGlow.position.set(0, 8.6, 0);
+    lookout.add(lookoutGlow);
+
+    this.group.add(lookout);
+    this.solidColliders.push({ x: lkX, z: lkZ, r: 3.1, kind: 'camp' });
+
+    // Expedition Summit Flagpole beside Helipad
+    const fpX = sumCx - 7.8;
+    const fpZ = SUMMIT_Z_CENTER + 4.0;
+    const fpY = baseTerrainHeight(fpX, fpZ);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 6.2, 8), steelMat);
+    pole.position.set(fpX, fpY + 3.1, fpZ);
+    pole.castShadow = true;
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.95, 0.04), accentMat);
+    flag.position.set(fpX + 0.85, fpY + 5.6, fpZ);
+    this.group.add(pole, flag);
+  }
+
   async _buildFarBankExpeditionTruck() {
-    // Fellow Expedition 4x4 rig parked on rocky far shoulder across the river (visible from FPP & never blocks trail!)
     try {
       const gltf = await this.gltfLoader.loadAsync('../Assets/_Project/Art/Vehicles/trail_scout_4x4.glb');
       const rig = gltf.scene;
       const bodyMat = new THREE.MeshPhysicalMaterial({
-        color: 0x8e3320, // weathered rust-crimson expedition convoy truck
+        color: 0x8e3320,
         metalness: 0.25,
         roughness: 0.36,
         clearcoat: 0.65,
@@ -907,7 +1426,7 @@ export class HighlandsWorld {
       const fy = sampleTerrain(fx, fz).height + 0.04;
       rig.position.set(fx, fy, fz);
       rig.rotation.order = 'YXZ';
-      rig.rotation.set(-0.18, 0.38, -0.05); // nose tilted uphill on the far rocky shoulder
+      rig.rotation.set(-0.18, 0.38, -0.05);
       rig.name = 'FarBankExpeditionTruck';
       this.group.add(rig);
       this.solidColliders.push({ x: fx, z: fz, r: 1.75, kind: 'truck' });
@@ -939,48 +1458,69 @@ export class HighlandsWorld {
     const leafMat = new THREE.MeshStandardMaterial({
       map: leafAlb,
       normalMap: leafNrm,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      alphaTest: 0.34,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      alphaTest: 0.32,
       side: THREE.DoubleSide,
-      roughness: 0.72,
+      roughness: 0.68,
       metalness: 0.0,
     });
 
-    // GPU vertex wind sway + subtle crown ambient occlusion darkening at lower branches for photorealistic depth!
+    // GPU Vertex Wind Sway + Crown Ambient Occlusion + Real Backlit Sun Subsurface Scattering (SSS)!
     leafMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.uniforms.uTime;
+      shader.uniforms.uSunDir = this.uniforms.uSunDir;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `
           #include <common>
           uniform float uTime;
           varying float vCrownH;
+          varying vec3 vLeafWorldPos;
         `)
         .replace('#include <begin_vertex>', `
           #include <begin_vertex>
-          vCrownH = clamp(position.y * 0.10, 0.0, 1.0);
+          vCrownH = clamp(position.y * 0.09, 0.0, 1.0);
           float phase = position.x * 0.55 + position.z * 0.55;
           #ifdef USE_INSTANCING
             phase += instanceMatrix[3].x * 0.25 + instanceMatrix[3].z * 0.25;
           #endif
           transformed.x += sin(uTime * 1.55 + phase) * 0.11 * vCrownH;
           transformed.z += cos(uTime * 1.20 + phase * 1.1) * 0.08 * vCrownH;
+        `)
+        .replace('#include <worldpos_vertex>', `
+          #include <worldpos_vertex>
+          #ifdef USE_INSTANCING
+            vLeafWorldPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+          #else
+            vLeafWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          #endif
         `);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `
           #include <common>
+          uniform vec3 uSunDir;
           varying float vCrownH;
+          varying vec3 vLeafWorldPos;
         `)
         .replace('#include <map_fragment>', `
           #include <map_fragment>
-          // Natural self-shadowing inside lower conifer canopy & warm sunlit crown tips!
-          diffuseColor.rgb *= mix(0.68, 1.06, vCrownH);
+          // Natural self-shadowing inside lower canopy + sunlit warm crown tips!
+          diffuseColor.rgb *= mix(0.76, 1.12, vCrownH);
+        `)
+        .replace('#include <lights_fragment_end>', `
+          #include <lights_fragment_end>
+          // Translucent sunlit foliage Subsurface Scattering (SSS) glow when viewing toward the sun!
+          vec3 viewDirW = normalize(cameraPosition - vLeafWorldPos);
+          float sssBack = pow(clamp(dot(-viewDirW, normalize(uSunDir)), 0.0, 1.0), 3.0);
+          float sunUp = smoothstep(-0.05, 0.25, uSunDir.y);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.55, 0.68, 0.24) * sssBack * sunUp * (0.35 + 0.55 * vCrownH);
         `);
     };
     this.foliageMaterials.push(leafMat);
 
-    const [broadGltf, pineGltf] = await Promise.all([
+    const [broadGltf, pineGltf, cedarGltf] = await Promise.all([
       this.gltfLoader.loadAsync('../Assets/_Project/Art/Environment/highlands_tree_broadleaf.glb'),
       this.gltfLoader.loadAsync('../Assets/_Project/Art/Environment/highlands_tree_pine.glb'),
+      this.gltfLoader.loadAsync('../Assets/_Project/Art/Environment/highlands_tree_cedar.glb'),
     ]);
 
     const extractPrims = (gltf) => {
@@ -995,12 +1535,12 @@ export class HighlandsWorld {
     };
     const broad = extractPrims(broadGltf);
     const pine = extractPrims(pineGltf);
+    const cedar = extractPrims(cedarGltf);
 
-    // Balanced 285-tree alpine conifer wilderness (mobile-friendly draw budget + dense visual forest!)
-    const broadTransforms = [];
-    const broadColors = [];
-    const pineTransforms = [];
-    const pineColors = [];
+    // Rich 3-Species 470-Tree Highlands Wilderness (Alpine Spruce + Rainforest Broadleaf + Towering Deodar Cedar!)
+    const broadTransforms = [], broadColors = [];
+    const pineTransforms = [], pineColors = [];
+    const cedarTransforms = [], cedarColors = [];
     const dummy = new THREE.Object3D();
 
     let seed = 88421;
@@ -1010,60 +1550,76 @@ export class HighlandsWorld {
     };
 
     const foliagePalette = [
-      new THREE.Color(0x889978), // natural alpine spruce green
-      new THREE.Color(0x6e8264), // deep shadowed mountain fir
-      new THREE.Color(0x9ea87a), // sunlit warm olive pine
-      new THREE.Color(0x74897a), // misty blue-spruce ridge tint
-      new THREE.Color(0x82916c), // classic dark pine
+      new THREE.Color(0x8ea27c), // vibrant alpine spruce green
+      new THREE.Color(0x728966), // deep mountain fir
+      new THREE.Color(0xa6b27c), // sunlit olive rainforest canopy
+      new THREE.Color(0x769080), // misty Himalayan deodar blue-green
+      new THREE.Color(0x869a6f), // classic Western Ghats forest green
     ];
 
-    const pushTree = (x, z, scaleMin, scaleMax, forcePine = null) => {
+    const pushTree = (x, z, scaleMin, scaleMax, forceSpecies = null) => {
       const y = baseTerrainHeight(x, z);
       if (y < WATER_LEVEL + 0.12) return;
+      if (Math.hypot(x - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER) < 16.5) return;
       dummy.position.set(x, y - 0.35, z);
       dummy.rotation.set((rnd() - 0.5) * 0.06, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.06);
       const s = scaleMin + rnd() * (scaleMax - scaleMin);
-      dummy.scale.set(s, s * (0.94 + rnd() * 0.26), s);
+      dummy.scale.set(s, s * (0.94 + rnd() * 0.28), s);
       dummy.updateMatrix();
       const tint = foliagePalette[Math.floor(rnd() * foliagePalette.length)].clone();
-      tint.multiplyScalar(0.86 + rnd() * 0.26);
-      const usePine = forcePine !== null ? forcePine : (rnd() < 0.78);
-      if (usePine) {
-        pineTransforms.push(dummy.matrix.clone());
-        pineColors.push(tint);
-      } else {
+      tint.multiplyScalar(0.88 + rnd() * 0.24);
+
+      let sp = forceSpecies;
+      if (!sp) {
+        const r = rnd();
+        if (z > 136 && r < 0.44) sp = 'cedar';
+        else if (z < 75 && r < 0.36) sp = 'broadleaf';
+        else if (r < 0.24) sp = 'cedar';
+        else if (r < 0.46) sp = 'broadleaf';
+        else sp = 'pine';
+      }
+
+      if (sp === 'cedar') {
+        cedarTransforms.push(dummy.matrix.clone());
+        cedarColors.push(tint);
+      } else if (sp === 'broadleaf') {
         broadTransforms.push(dummy.matrix.clone());
         broadColors.push(tint);
+      } else {
+        pineTransforms.push(dummy.matrix.clone());
+        pineColors.push(tint);
       }
-      // Register solid trunk colliders & real 3D winch anchors for all near-corridor trees!
+
       if (Math.abs(x - trailCenterX(z)) < 24.0) {
-        this.solidColliders.push({ x, z, r: 0.42 * s, kind: 'tree' });
-        this.winchAnchors.push({ x, y: y + 1.05, z, label: 'PINE TRUNK' });
+        this.solidColliders.push({ x, z, r: 0.44 * s, kind: 'tree' });
+        this.winchAnchors.push({ x, y: y + 1.05, z, label: sp === 'cedar' ? 'CEDAR TRUNK' : 'TREE TRUNK' });
       }
     };
 
-    // Main valley & mud-forest conifer tunnel (210 spruces/cedars)
-    for (let i = 0; i < 225; i++) {
-      const z = -22 + rnd() * 208;
+    // 1. Main Valley & Extended Alpine Corridor (Basecamp -> Forest -> Mud -> Rocks -> River -> Cedar Ridge -> Cloud Plateau -> Summit!)
+    for (let i = 0; i < 365; i++) {
+      const z = -34 + rnd() * 372;
       const cx = trailCenterX(z);
       const side = (rnd() < 0.5 ? -1 : 1);
-      const minOff = (z > 14 && z < 70) ? 5.2 : 7.0;
-      const offset = minOff + Math.pow(rnd(), 0.74) * 44.0;
+      const inForest = (z > 12 && z < 70) || (z > 138 && z < 210);
+      const minOff = inForest ? 5.4 : 7.4;
+      const offset = minOff + Math.pow(rnd(), 0.72) * 58.0;
       const x = cx + side * offset;
 
-      if (Math.hypot(x - trailCenterX(0), z) < 11.2) continue;
+      if (Math.hypot(x - trailCenterX(0), z) < 12.2) continue;
       if (z > RIVER_Z_START - 4 && z < RIVER_Z_END + 2 && Math.abs(x - cx) < 15.0) continue;
+      if (z > BRIDGE_Z_START - 4 && z < BRIDGE_Z_END + 4 && Math.abs(x - cx) < 9.5) continue;
 
-      pushTree(x, z, 0.85, 1.55);
+      pushTree(x, z, 0.85, 1.62);
     }
 
-    // Lush alpine conifer carpet rising across the far riverbank hill (z = 135..186 — IMG_4315 scenic ridge!)
-    for (let i = 0; i < 82; i++) {
-      const z = 135 + rnd() * 52;
+    // 2. Lush Conifer & Deodar Cedar Backdrop Across Far Riverbank & Cedar Ridge Slopes (z = 135..260)
+    for (let i = 0; i < 115; i++) {
+      const z = 135 + rnd() * 145;
       const cx = trailCenterX(z);
-      const x = cx + (rnd() - 0.5) * 86.0;
-      if (Math.abs(x - cx) < 5.6 && z < 168) continue;
-      pushTree(x, z, 0.90, 1.65, rnd() < 0.84);
+      const x = cx + (rnd() - 0.5) * 124.0;
+      if (Math.abs(x - cx) < 6.4) continue;
+      pushTree(x, z, 0.92, 1.72, rnd() < 0.48 ? 'cedar' : (rnd() < 0.75 ? 'pine' : 'broadleaf'));
     }
 
     const buildInst = (geo, mat, matrices, colors, castShadow, name) => {
@@ -1087,33 +1643,41 @@ export class HighlandsWorld {
     buildInst(broad.leafGeo, leafMat, broadTransforms, broadColors, true, 'InstancedBroadleafCanopies');
     buildInst(pine.barkGeo, barkMat, pineTransforms, null, true, 'InstancedPineTrunks');
     buildInst(pine.leafGeo, leafMat, pineTransforms, pineColors, true, 'InstancedPineCanopies');
+    buildInst(cedar.barkGeo, barkMat, cedarTransforms, null, true, 'InstancedCedarTrunks');
+    buildInst(cedar.leafGeo, leafMat, cedarTransforms, cedarColors, true, 'InstancedCedarCanopies');
 
-    // 1. Lush 3-Frond Rosette Forest Ferns & Dense Trailside Understory Brush (300 clusters = 900 crossed fronds!)
+    // 3. Lush 3-Frond Rosette Forest Ferns with Upward-Biased Normals (eliminates dark backlit frond shadows!)
     const fernGeom = new THREE.PlaneGeometry(1.55, 1.32);
     fernGeom.translate(0, 0.46, 0);
+    const fNrm = fernGeom.attributes.normal;
+    for (let i = 0; i < fNrm.count; i++) {
+      fNrm.setXYZ(i, 0, 0.86, 0.50);
+    }
+    fNrm.needsUpdate = true;
+
     const fernMatrices = [];
     const fernColors = [];
     const understoryPalette = [
-      new THREE.Color(0x6d8456), // lush forest fern green
-      new THREE.Color(0x566e46), // deep shaded moss frond
-      new THREE.Color(0x889258), // sunlit highland bracken
-      new THREE.Color(0x9a8952), // golden dry mountain grass
-      new THREE.Color(0x4e6648), // wet dark creek fern
+      new THREE.Color(0x748f5a),
+      new THREE.Color(0x5e784c),
+      new THREE.Color(0x8e9b5c),
+      new THREE.Color(0xa08e56),
+      new THREE.Color(0x55704e),
     ];
-    for (let i = 0; i < 310; i++) {
-      const z = -10 + rnd() * 194;
+    for (let i = 0; i < 440; i++) {
+      const z = -12 + rnd() * 324;
       const cx = trailCenterX(z);
       const side = rnd() < 0.5 ? -1 : 1;
-      const inForest = (z > 4 && z < 74);
-      const distLat = inForest ? (3.6 + Math.pow(rnd(), 0.72) * 14.5) : (4.2 + rnd() * 10.5);
+      const inForest = (z > 4 && z < 74) || (z > 138 && z < 210);
+      const distLat = inForest ? (3.6 + Math.pow(rnd(), 0.72) * 15.5) : (4.3 + rnd() * 11.5);
       const x = cx + side * distLat;
-      if (Math.hypot(x - trailCenterX(0), z) < 7.5) continue;
+      if (Math.hypot(x - trailCenterX(0), z) < 7.8) continue;
+      if (Math.hypot(x - trailCenterX(SUMMIT_Z_CENTER), z - SUMMIT_Z_CENTER) < 12.5) continue;
       const y = baseTerrainHeight(x, z);
       if (y < WATER_LEVEL + 0.08) continue;
-      const col = understoryPalette[Math.floor(rnd() * understoryPalette.length)].clone().multiplyScalar(0.76 + rnd() * 0.28);
+      const col = understoryPalette[Math.floor(rnd() * understoryPalette.length)].clone().multiplyScalar(0.80 + rnd() * 0.28);
       const baseRot = rnd() * Math.PI * 2;
-      const baseScale = (inForest ? 0.72 : 0.58) + rnd() * 0.78;
-      // 3-frond splayed rosette so ferns look genuinely volumetric from EVERY camera angle (including FPP & Wheel Cam!)
+      const baseScale = (inForest ? 0.75 : 0.60) + rnd() * 0.80;
       for (let k = 0; k < 3; k++) {
         dummy.position.set(x, y - 0.16, z);
         dummy.rotation.set(0.36 + (rnd() - 0.5) * 0.18, baseRot + k * (Math.PI / 3), (rnd() - 0.5) * 0.22);
@@ -1125,18 +1689,64 @@ export class HighlandsWorld {
     }
     buildInst(fernGeom, leafMat, fernMatrices, fernColors, false, 'InstancedHighlandFerns');
 
-    // 2. Forest Floor Mossy Fallen Timber Logs, Cut Cedar Stumps, Trail Signposts & Sunlit Forest Motes!
     this._buildForestWildernessDetails(barkMat, rnd);
+  }
+
+  _buildVolumetricSunbeams() {
+    // Mobile-friendly Volumetric Canopy Sunbeam God-Ray Shafts slanting softly across Forest, Gorge & Cedar Ridge!
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 256;
+    const ctx = c.getContext('2d');
+    const gx = ctx.createLinearGradient(0, 0, 128, 0);
+    gx.addColorStop(0.0, 'rgba(255,244,210,0)');
+    gx.addColorStop(0.5, 'rgba(255,244,210,0.45)');
+    gx.addColorStop(1.0, 'rgba(255,244,210,0)');
+    ctx.fillStyle = gx;
+    ctx.fillRect(0, 0, 128, 256);
+    ctx.globalCompositeOperation = 'destination-in';
+    const gy = ctx.createLinearGradient(0, 0, 0, 256);
+    gy.addColorStop(0.0, 'rgba(255,255,255,0)');
+    gy.addColorStop(0.28, 'rgba(255,255,255,1)');
+    gy.addColorStop(0.78, 'rgba(255,255,255,0.6)');
+    gy.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gy;
+    ctx.fillRect(0, 0, 128, 256);
+
+    const beamTex = new THREE.CanvasTexture(c);
+    beamTex.colorSpace = THREE.SRGBColorSpace;
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: beamTex,
+      color: 0xffecc0,
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    const beamGeo = new THREE.PlaneGeometry(5.5, 24.0);
+    const grp = new THREE.Group();
+    grp.name = 'VolumetricSunbeams';
+    const beamZs = [16, 28, 46, 62, 86, 118, 148, 174, 200, 232, 266, 294];
+    for (let i = 0; i < beamZs.length; i++) {
+      const bz = beamZs[i];
+      const bx = trailCenterX(bz) + (i % 2 === 0 ? -4.2 : 4.2);
+      const by = baseTerrainHeight(bx, bz) + 9.2;
+      const m = new THREE.Mesh(beamGeo, beamMat);
+      m.position.set(bx, by, bz);
+      m.rotation.set(0.20, 0.35 + (i % 3) * 0.4, -0.36);
+      grp.add(m);
+    }
+    this.group.add(grp);
+    this.godRayGroup = grp;
   }
 
   _buildForestWildernessDetails(barkMat, rnd) {
     const dummy = new THREE.Object3D();
 
-    // A) Mossy Fallen Forest Logs & Cut Timber Stumps along Green Valley, Forest Trail & Muddy Forest!
+    // A) Mossy Fallen Forest Logs & Cut Timber Stumps across extended wilderness
     const mossyBarkMat = barkMat.clone();
     mossyBarkMat.color = new THREE.Color(0x8e937c);
     const logGeo = new THREE.CylinderGeometry(0.24, 0.34, 4.4, 9, 3);
-    // Subtle natural organic bend & gnarled thickness along fallen timber
     const lPos = logGeo.attributes.position;
     for (let i = 0; i < lPos.count; i++) {
       const ly = lPos.getY(i);
@@ -1146,11 +1756,12 @@ export class HighlandsWorld {
     logGeo.computeVertexNormals();
 
     const logMats = [];
-    for (let i = 0; i < 28; i++) {
-      const z = 8 + rnd() * 155;
+    for (let i = 0; i < 42; i++) {
+      const z = 8 + rnd() * 276;
       if (z > RIVER_Z_START - 2 && z < RIVER_Z_END + 2) continue;
+      if (z > BRIDGE_Z_START - 2 && z < BRIDGE_Z_END + 2) continue;
       const side = rnd() < 0.5 ? -1 : 1;
-      const lat = side * (4.6 + rnd() * 11.5);
+      const lat = side * (4.6 + rnd() * 12.5);
       const wx = trailCenterX(z) + lat;
       const wy = baseTerrainHeight(wx, z);
       const s = 0.72 + rnd() * 0.65;
@@ -1170,13 +1781,14 @@ export class HighlandsWorld {
       this.group.add(logInst);
     }
 
-    // B) Weathered Cut Cedar Stumps with light heartwood top cap flanking the forest trail
+    // B) Weathered Cut Cedar Stumps flanking the forest & ridge trails
     const stumpGeo = new THREE.CylinderGeometry(0.32, 0.46, 0.95, 9);
     const stumpMats = [];
-    for (let i = 0; i < 24; i++) {
-      const z = 6 + rnd() * 72;
+    for (let i = 0; i < 36; i++) {
+      const z = 6 + rnd() * 210;
+      if (z > RIVER_Z_START - 2 && z < RIVER_Z_END + 2) continue;
       const side = rnd() < 0.5 ? -1 : 1;
-      const wx = trailCenterX(z) + side * (4.3 + rnd() * 7.5);
+      const wx = trailCenterX(z) + side * (4.4 + rnd() * 7.8);
       const wy = baseTerrainHeight(wx, z);
       const s = 0.75 + rnd() * 0.55;
       dummy.position.set(wx, wy + 0.24 * s, z);
@@ -1202,6 +1814,8 @@ export class HighlandsWorld {
       { z0: 14, count: 4, side: 1 },
       { z0: 44, count: 3, side: -1 },
       { z0: 146, count: 5, side: -1 },
+      { z0: 204, count: 5, side: 1 },
+      { z0: 274, count: 5, side: -1 },
     ];
     for (const sec of railSections) {
       for (let k = 0; k < sec.count; k++) {
@@ -1224,13 +1838,16 @@ export class HighlandsWorld {
       }
     }
 
-    // D) Authentic Wooden Expedition Trailhead Signposts with Painted Canvas Placards!
+    // D) Authentic Wooden Expedition Trailhead Signposts across ALL 8 zones!
     const signs = [
-      { z: 11.5, side: 1,  top: 'FOREST TRAIL',   sub: 'ELEV 1,180M · 4x4 ONLY' },
-      { z: 39.5, side: -1, top: 'MUDDY FOREST',   sub: 'DEEP RUTS · ENGAGE 4L' },
-      { z: 69.5, side: 1,  top: 'ROCKY PASS',     sub: 'BOULDER CRAWL · 18 PSI' },
+      { z: 11.5,  side: 1,  top: 'FOREST TRAIL',   sub: 'ELEV 1,180M · 4x4 ONLY' },
+      { z: 39.5,  side: -1, top: 'MUDDY FOREST',   sub: 'DEEP RUTS · ENGAGE 4L' },
+      { z: 69.5,  side: 1,  top: 'ROCKY PASS',     sub: 'BOULDER CRAWL · 18 PSI' },
       { z: 102.5, side: -1, top: 'RIVER CROSSING', sub: 'CAUTION · HIGH WATER' },
-      { z: 141.0, side: 1, top: 'SUMMIT RIDGE',   sub: 'FINAL ASCENT · 1,640M' },
+      { z: 141.0, side: 1,  top: 'CEDAR RIDGE',    sub: 'ELEV 1,560M · TIMBER BRIDGE' },
+      { z: 162.5, side: -1, top: 'CANYON BRIDGE',  sub: 'SINGLE LANE · MAX 8T' },
+      { z: 210.0, side: 1,  top: 'CLOUD PLATEAU',  sub: 'ELEV 1,920M · ALPINE ROCKS' },
+      { z: 276.0, side: -1, top: "EAGLE'S PEAK",   sub: 'FIRE LOOKOUT · ELEV 2,240M' },
     ];
     for (const s of signs) {
       const c = document.createElement('canvas');
@@ -1269,14 +1886,14 @@ export class HighlandsWorld {
       this.group.add(grp);
     }
 
-    // E) Drifting Sunlit Forest Dust / Pollen Motes & Valley Atmosphere Particles (Zero-GC GPU Points!)
-    const moteCount = 260;
+    // E) Drifting Sunlit Forest Dust / Pollen Motes across extended trail
+    const moteCount = 340;
     const motePos = new Float32Array(moteCount * 3);
     this.moteSeeds = new Float32Array(moteCount * 4);
     for (let i = 0; i < moteCount; i++) {
-      const mz = -4 + rnd() * 175;
-      const mx = trailCenterX(mz) + (rnd() - 0.5) * 28.0;
-      const my = baseTerrainHeight(mx, mz) + 0.6 + rnd() * 7.5;
+      const mz = -4 + rnd() * 318;
+      const mx = trailCenterX(mz) + (rnd() - 0.5) * 32.0;
+      const my = baseTerrainHeight(mx, mz) + 0.6 + rnd() * 8.5;
       motePos[i * 3 + 0] = mx;
       motePos[i * 3 + 1] = my;
       motePos[i * 3 + 2] = mz;
@@ -1301,8 +1918,8 @@ export class HighlandsWorld {
   }
 
   _buildExpeditionGates() {
-    // Grounded timber-and-steel trailhead expedition markers (subtle, authentic, NOT arcade neon arches!)
-    const checkpointsZ = [34, 68, 104, 138, 168];
+    // Grounded timber-and-steel trailhead expedition markers across the full 308m Highlands route (7 Checkpoints!)
+    const checkpointsZ = [34, 68, 104, 138, 186, 246, 304];
     const postMat = new THREE.MeshStandardMaterial({ color: 0x3b352c, roughness: 0.85, metalness: 0.15 });
     const flagMat = new THREE.MeshStandardMaterial({ color: 0xd97a26, emissive: 0x6b3208, emissiveIntensity: 0.45, roughness: 0.55 });
     const doneMat = new THREE.MeshStandardMaterial({ color: 0x567a44, emissive: 0x1d3b14, emissiveIntensity: 0.35, roughness: 0.55 });
@@ -1331,7 +1948,7 @@ export class HighlandsWorld {
   }
 
   setQualityTier(tier) {
-    // Genuine GPU draw-distance & shadow optimization across Low / Med / High
+    this._lastQualityTier = tier;
     const shadowCast = tier !== 'LOW';
     for (const inst of this.treeInstances) {
       if (inst.name.includes('Canopies') || inst.name.includes('Trunks')) {
@@ -1339,15 +1956,16 @@ export class HighlandsWorld {
       }
     }
     if (this.forestMotes) this.forestMotes.visible = tier !== 'LOW';
+    if (this.godRayGroup) this.godRayGroup.visible = tier !== 'LOW';
   }
 
   update(dt, rainWetness, focusPos = null, isWorkshop = false) {
     this.uniforms.uTime.value += dt;
     this.uniforms.uRainWetness.value += (rainWetness - this.uniforms.uRainWetness.value) * Math.min(1, dt * 1.5);
+    const t = this.uniforms.uTime.value;
 
     if (this.waterMesh) {
-      // Distance-cull expensive planar reflection pass when inside Workshop or >55m away from the river gorge!
-      const nearRiver = !isWorkshop && (!focusPos || (focusPos.z > 65 && focusPos.z < 185));
+      const nearRiver = !isWorkshop && (!focusPos || (focusPos.z > 65 && focusPos.z < 192));
       this.waterMesh.visible = nearRiver;
       if (nearRiver && this.waterMesh.material && this.waterMesh.material.uniforms && this.waterMesh.material.uniforms.time) {
         this.waterMesh.material.uniforms.time.value += dt * 0.55;
@@ -1357,14 +1975,26 @@ export class HighlandsWorld {
       this.waterfallTex.offset.y -= dt * 1.15;
     }
     if (this.waterfallMistSprites) {
-      const t = this.uniforms.uTime.value;
       for (const sp of this.waterfallMistSprites) {
         sp.position.y = sp.userData.baseY + Math.sin(t * 1.3 + sp.userData.phase) * 0.45;
         sp.material.opacity = 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(t * 1.7 + sp.userData.phase));
       }
     }
+    // Animate Summit Radar Dish, Aviation Tower Beacons, Campfire Flicker & Drifting Valley Cloud Banks!
+    if (!isWorkshop && dt > 0) {
+      if (this.radarDish) this.radarDish.rotation.y += dt * 0.85;
+      const pulse = 0.4 + 2.4 * (0.5 + 0.5 * Math.sin(t * 3.6));
+      for (const b of this.beaconLights) {
+        if (b.material) b.material.emissiveIntensity = pulse;
+      }
+      if (this.campfireLight) {
+        this.campfireLight.intensity = 1.9 + Math.sin(t * 9.3) * 0.35 + Math.cos(t * 14.7) * 0.20;
+      }
+      for (const cl of this.valleyClouds) {
+        cl.position.x = cl.userData.baseX + Math.sin(t * cl.userData.speed + cl.userData.phase) * 14.0;
+      }
+    }
     if (this.forestMotes && this.forestMotes.visible && dt > 0 && !isWorkshop) {
-      const t = this.uniforms.uTime.value;
       const arr = this.forestMotes.geometry.attributes.position.array;
       const n = this.moteSeeds.length / 4;
       for (let i = 0; i < n; i++) {

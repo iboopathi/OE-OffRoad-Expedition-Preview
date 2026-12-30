@@ -8,7 +8,7 @@
 // golden drifting ember particles, and optional external H.264 .mp4 trailer playback (?introVideo=<url>).
 
 import * as THREE from 'three';
-import { trailCenterX } from './terrain.js?v=20261230c';
+import { trailCenterX } from './terrain.js?v=20261230d';
 
 export const INTRO_DURATION = 11.2;
 
@@ -27,7 +27,7 @@ const SHOTS = [
     start: 2.9,
     end: 5.7,
     camCode: 'CAM 02/04 · HERO RIG DOLLY',
-    intelTitle: 'TRAIL SCOUT 4×4 · EXPEDITION CLASS',
+    intelTitle: 'APEX SCOUT 4×4 · EXPEDITION CLASS',
     intelSub: '4L LOW-RANGE · LOCKED DIFF · 37" MUD-TERRAIN',
     weather: 'golden',
   },
@@ -283,8 +283,8 @@ export class IntroCinematicDirector {
     const sEl = document.getElementById('intro-intel-sub');
     const intelBox = document.getElementById('intro-intel-box');
     if (camEl) camEl.textContent = shot.camCode;
-    if (tEl) tEl.textContent = shot.intelTitle;
-    if (sEl) sEl.textContent = shot.intelSub;
+    if (tEl) tEl.textContent = idx === 1 ? `${v.spec?.name || 'APEX SCOUT 4×4'} · EXPEDITION CLASS` : shot.intelTitle;
+    if (sEl) sEl.textContent = idx === 1 ? `${v.spec?.subtitle || shot.intelSub}` : shot.intelSub;
     if (intelBox) {
       intelBox.classList.remove('slide-in');
       void intelBox.offsetWidth;

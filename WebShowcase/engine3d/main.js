@@ -11,11 +11,14 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
-import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261230c';
-import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261230c';
-import { OffroadVehicle3D, PAINT_FINISHES, RIM_FINISHES } from './vehicle3d.js?v=20261230c';
-import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261230c';
-import { IntroCinematicDirector } from './intro_cinematic.js?v=20261230c';
+import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261230d';
+import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261230d';
+import {
+  OffroadVehicle3D, VEHICLE_CATALOG, PAINT_FINISHES, FINISH_TYPES,
+  ACCENT_COLORS, ENGINE_TUNES, SUSPENSION_TUNES, RIM_FINISHES,
+} from './vehicle3d.js?v=20261230d';
+import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261230d';
+import { IntroCinematicDirector } from './intro_cinematic.js?v=20261230d';
 
 const SAVE_KEY = 'oe_expedition_3d_v1';
 
@@ -221,6 +224,7 @@ class OffroadApp {
     this.menuOpen = false;
     this.resultsOpen = false;
     this._lastImpactMs = 0;
+    this._vehicleSwitching = false;
 
     this.clock = new THREE.Clock();
     this.fpsAccum = 0;
@@ -231,13 +235,41 @@ class OffroadApp {
     this.lastSceneStats = { triangles: 0, calls: 0 };
   }
 
+  _defaultEquipped() {
+    return {
+      vehicleId: 'scout',
+      paint: 'sand',
+      customPaintHex: null,
+      paintFinish: 'gloss',
+      hoodStyle: 'stripe',
+      accentHex: '#d83218',
+      rim: 'gunmetal',
+      customLift: 0.0,
+      tireScale: 1.0,
+      trackStance: 0.0,
+      windowTint: 0.42,
+      engineTune: 'stock',
+      suspTune: 'balanced',
+      bumperHeavy: true,
+      winch: true,
+      snorkel: true,
+      roofRack: true,
+      lightBar: false,
+      liftKit: false,
+      mudTires: false,
+    };
+  }
+
   _loadSave() {
+    const defEq = this._defaultEquipped();
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
         if (p && typeof p.credits === 'number') {
           if (typeof p.xp !== 'number') p.xp = 350;
+          p.equipped = Object.assign({}, defEq, p.equipped || {});
+          p.owned = Object.assign({ bumperHeavy: true, winch: true, snorkel: true, roofRack: true, lightBar: false, liftKit: false, mudTires: false }, p.owned || {});
           return p;
         }
       }
@@ -247,7 +279,7 @@ class OffroadApp {
       xp: 350,
       outfit: 'ranger',
       owned: { bumperHeavy: true, winch: true, snorkel: true, roofRack: true, lightBar: false, liftKit: false, mudTires: false },
-      equipped: { paint: 'sand', rim: 'gunmetal', bumperHeavy: true, winch: true, snorkel: true, roofRack: true, lightBar: false, liftKit: false, mudTires: false },
+      equipped: defEq,
     };
   }
 
@@ -286,7 +318,7 @@ class OffroadApp {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.12, 680);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.12, 1600);
 
     // Restrained Cinematic Post-Processing (strict bloom threshold=2.25 so studio clearcoat NEVER glares!)
     this.composer = new EffectComposer(this.renderer);
@@ -310,19 +342,19 @@ class OffroadApp {
     const gltfLoader = new GLTFLoader();
     const texLoader = new THREE.TextureLoader();
 
-    loadStatus.textContent = 'LOADING PHYSICAL HDRI & ATMOSPHERE...';
+    loadStatus.textContent = 'LOADING PHYSICAL HDRI & EXTENDED ATMOSPHERE...';
     this.lighting = new HighlandsLighting(this.scene, this.renderer);
     await this.lighting.applyPreset('day');
 
-    loadStatus.textContent = 'BUILDING 3D HIGHLANDS TERRAIN, PLANAR RIVER & CONIFER FOREST...';
+    loadStatus.textContent = 'BUILDING 420M HIGHLANDS, 3-SPECIES FOREST & 940M MOUNTAIN HORIZON...';
     this.world = new HighlandsWorld(this.scene, gltfLoader, texLoader);
     await this.world.build();
     this.world.syncLighting(this.lighting.sunDir, this.lighting.sunLight.color, false);
 
-    loadStatus.textContent = 'LOADING SCULPTED TRAIL SCOUT 4x4 & 3D COCKPIT...';
+    loadStatus.textContent = 'LOADING MODERN 4×4 FLEET & 3D COCKPIT...';
     this.vehicle = new OffroadVehicle3D(this.scene, gltfLoader, texLoader, this.world);
-    await this.vehicle.load();
     Object.assign(this.vehicle.upgrades, this.save.equipped);
+    await this.vehicle.load(this.save.equipped.vehicleId || 'scout');
     this.vehicle.applyUpgrades();
 
     // Wire solid-obstacle impact audio feedback (throttled cleanly to 180ms)
@@ -346,6 +378,7 @@ class OffroadApp {
 
     this._bindInputs();
     this._bindUI();
+    this._syncVehicleBranding();
     this.applyQualityTier('HIGH');
 
     // Expose clean QA / Automated Validation handle
@@ -396,6 +429,42 @@ class OffroadApp {
     this.vehicle.wipersOn = (key === 'monsoon');
     document.querySelectorAll('[data-wx]').forEach((b) => b.classList.toggle('active', b.dataset.wx === key));
     this._syncDrivingToggleUI();
+  }
+
+  _syncVehicleBranding() {
+    const spec = this.vehicle?.spec || VEHICLE_CATALOG[0];
+    const tag = document.getElementById('lobby-vehicle-tag');
+    if (tag) tag.textContent = `THE HIGHLANDS · ${spec.name} (${spec.subtitle.split('·')[0].trim()})`;
+    document.querySelectorAll('[data-vehicle-id]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.vehicleId === spec.id);
+    });
+  }
+
+  async selectVehicle(vehicleId) {
+    if (this._vehicleSwitching) return;
+    if (this.vehicle.vehicleId === vehicleId) return;
+    this._vehicleSwitching = true;
+    try {
+      const prevPos = this.vehicle.pos.clone();
+      const prevYaw = this.vehicle.yaw;
+      await this.vehicle.loadModel(vehicleId);
+      this.save.equipped.vehicleId = this.vehicle.vehicleId;
+      this._persistSave();
+
+      if (this.mode === 'workshop') {
+        this.vehicle.placeAt(WORKSHOP_ORIGIN.x, WORKSHOP_ORIGIN.z, 0.32, WORKSHOP_ORIGIN.y + 0.02);
+        this._renderWorkshopPanel();
+      } else if (this.mode === 'lobby') {
+        const cx = trailCenterX(0);
+        this.vehicle.placeAt(cx - 0.5, 0.2, 0.35);
+      } else if (this.mode === 'driving') {
+        this.vehicle.placeAt(prevPos.x, prevPos.z, prevYaw);
+      }
+      this._syncVehicleBranding();
+      this.showToast(`RIG SELECTED: ${this.vehicle.spec.name}`);
+    } finally {
+      this._vehicleSwitching = false;
+    }
   }
 
   setPauseMenuOpen(open) {
@@ -629,7 +698,7 @@ class OffroadApp {
     this.setCameraMode(CAMERA_MODES[idx]);
   }
 
-  // Teleport helper for quick sector jump / QA validation (Basecamp, Forest, Mud, Rocks, River, Summit)
+  // Teleport helper for quick sector jump / QA validation across full 420m Highlands world
   jumpToZone(zoneKey) {
     const spots = {
       basecamp: { z: 2.0, lat: 0.0 },
@@ -637,7 +706,9 @@ class OffroadApp {
       mud:      { z: 50, lat: 0.0 },
       rocks:    { z: 81.5, lat: -0.45 }, // Right onto the Rocky Pass boulders for articulation!
       river:    { z: 118, lat: 0.0 },
-      summit:   { z: 162, lat: 0.0 },
+      bridge:   { z: 171, lat: 0.0 },    // Cedar Ridge Timber Canyon Bridge!
+      plateau:  { z: 226, lat: 0.0 },    // Cloud Plateau alpine granite trail!
+      summit:   { z: 298, lat: 0.0 },    // Eagle's Peak Summit Lookout Tower & Helipad!
     };
     const s = spots[zoneKey] || spots.forest;
     this.setPauseMenuOpen(false);
@@ -692,8 +763,71 @@ class OffroadApp {
     }
   }
 
+  _syncWorkshopReadouts() {
+    const u = this.vehicle.upgrades;
+    const spec = this.vehicle.spec || VEHICLE_CATALOG[0];
+    const et = ENGINE_TUNES.find((e) => e.id === u.engineTune) || ENGINE_TUNES[0];
+
+    const specBar = document.getElementById('ws-vehicle-specs');
+    if (specBar) {
+      const effTorque = Math.round(spec.baseTorque * et.torqueMult);
+      const effTopKmh = Math.round(spec.maxSpeed * et.speedMult * 3.6);
+      const totalLiftCm = Math.round(this.vehicle.liftHeight * 100);
+      specBar.innerHTML = `
+        <div class="ws-spec-cell"><div class="ws-spec-k">TORQUE</div><div class="ws-spec-v">${effTorque} NM</div></div>
+        <div class="ws-spec-cell"><div class="ws-spec-k">TOP SPEED</div><div class="ws-spec-v">${effTopKmh} KM/H</div></div>
+        <div class="ws-spec-cell"><div class="ws-spec-k">MASS / LIFT</div><div class="ws-spec-v">${spec.mass}KG · +${totalLiftCm}CM</div></div>
+      `;
+    }
+
+    const liftCm = Math.round((u.customLift || 0) * 100);
+    const tirePct = Math.round((u.tireScale || 1.0) * 100);
+    const stanceCm = Math.round((u.trackStance || 0) * 100);
+    const tintPct = Math.round((u.windowTint ?? 0.42) * 100);
+
+    const setS = (id, valId, val, text) => {
+      const s = document.getElementById(id);
+      const v = document.getElementById(valId);
+      if (s && Number(s.value) !== val) s.value = val;
+      if (v) v.textContent = text;
+    };
+    setS('ws-slider-lift', 'ws-val-lift', liftCm, `+${liftCm} cm`);
+    setS('ws-slider-tire', 'ws-val-tire', tirePct, `${tirePct}%`);
+    setS('ws-slider-stance', 'ws-val-stance', stanceCm, `+${stanceCm} cm`);
+    setS('ws-slider-tint', 'ws-val-tint', tintPct, `${tintPct}%`);
+
+    const pPick = document.getElementById('ws-custom-paint');
+    if (pPick) {
+      const pf = PAINT_FINISHES.find((p) => p.id === u.paint) || PAINT_FINISHES[0];
+      const curHex = (u.paint === 'custom' && u.customPaintHex) ? u.customPaintHex : ('#' + pf.hex.toString(16).padStart(6, '0'));
+      if (pPick.value.toLowerCase() !== curHex.toLowerCase()) pPick.value = curHex;
+    }
+    const aPick = document.getElementById('ws-custom-accent');
+    if (aPick && u.accentHex && aPick.value.toLowerCase() !== u.accentHex.toLowerCase()) {
+      aPick.value = u.accentHex;
+    }
+  }
+
   _renderWorkshopPanel() {
-    // Paints
+    // 1. Modern 4x4 Fleet Selector
+    const vWrap = document.getElementById('ws-vehicles');
+    if (vWrap) {
+      vWrap.innerHTML = '';
+      for (const v of VEHICLE_CATALOG) {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn' + (this.vehicle.vehicleId === v.id ? ' active' : '');
+        btn.dataset.vehicleId = v.id;
+        btn.textContent = v.shortName;
+        btn.title = v.subtitle;
+        btn.onclick = () => {
+          this.audio.playClick();
+          this.selectVehicle(v.id);
+        };
+        vWrap.appendChild(btn);
+      }
+    }
+
+    // 2. Custom Body Paint Swatches
     const pWrap = document.getElementById('ws-paints');
     pWrap.innerHTML = '';
     for (const p of PAINT_FINISHES) {
@@ -704,7 +838,9 @@ class OffroadApp {
       btn.onclick = () => {
         this.audio.playClick();
         this.vehicle.upgrades.paint = p.id;
+        this.vehicle.upgrades.customPaintHex = null;
         this.save.equipped.paint = p.id;
+        this.save.equipped.customPaintHex = null;
         this.vehicle.applyUpgrades();
         this._persistSave();
         this.focusWorkshopCamera('overview');
@@ -713,7 +849,109 @@ class OffroadApp {
       pWrap.appendChild(btn);
     }
 
-    // Rim Finishes
+    // 3. Paint Finish Type (Gloss / Metallic / Satin / Matte)
+    const fWrap = document.getElementById('ws-finishes');
+    if (fWrap) {
+      fWrap.innerHTML = '';
+      for (const ft of FINISH_TYPES) {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn' + (this.vehicle.upgrades.paintFinish === ft.id ? ' active' : '');
+        btn.textContent = ft.name;
+        btn.onclick = () => {
+          this.audio.playClick();
+          this.vehicle.upgrades.paintFinish = ft.id;
+          this.save.equipped.paintFinish = ft.id;
+          this.vehicle.applyUpgrades();
+          this._persistSave();
+          this._renderWorkshopPanel();
+        };
+        fWrap.appendChild(btn);
+      }
+    }
+
+    // 4. Hood Livery Style Toggle
+    const hWrap = document.getElementById('ws-hood-style');
+    if (hWrap) {
+      hWrap.innerHTML = '';
+      for (const hs of [{ id: 'stripe', name: 'HOOD: EXPEDITION STRIPE' }, { id: 'body', name: 'HOOD: MATCH BODY' }]) {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn' + ((this.vehicle.upgrades.hoodStyle || 'stripe') === hs.id ? ' active' : '');
+        btn.textContent = hs.name;
+        btn.onclick = () => {
+          this.audio.playClick();
+          this.vehicle.upgrades.hoodStyle = hs.id;
+          this.save.equipped.hoodStyle = hs.id;
+          this.vehicle.applyUpgrades();
+          this._persistSave();
+          this._renderWorkshopPanel();
+        };
+        hWrap.appendChild(btn);
+      }
+    }
+
+    // 5. Brake Caliper, Coilover Spring & Shackle Accent Swatches
+    const aWrap = document.getElementById('ws-accents');
+    if (aWrap) {
+      aWrap.innerHTML = '';
+      for (const ac of ACCENT_COLORS) {
+        const btn = document.createElement('button');
+        const active = (this.vehicle.upgrades.accentHex || '#d83218').toLowerCase() === ac.hex.toLowerCase();
+        btn.className = 'swatch-btn' + (active ? ' active' : '');
+        btn.style.background = ac.hex;
+        btn.title = ac.name;
+        btn.onclick = () => {
+          this.audio.playClick();
+          this.vehicle.upgrades.accentHex = ac.hex;
+          this.save.equipped.accentHex = ac.hex;
+          this.vehicle.applyUpgrades();
+          this._persistSave();
+          this.focusWorkshopCamera('suspension');
+          this._renderWorkshopPanel();
+        };
+        aWrap.appendChild(btn);
+      }
+    }
+
+    // 6. Engine & Suspension Performance Tunes
+    const eWrap = document.getElementById('ws-engine-tunes');
+    if (eWrap) {
+      eWrap.innerHTML = '';
+      for (const et of ENGINE_TUNES) {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn' + ((this.vehicle.upgrades.engineTune || 'stock') === et.id ? ' active' : '');
+        btn.textContent = `ECU: ${et.name}`;
+        btn.onclick = () => {
+          this.audio.playClick();
+          this.vehicle.upgrades.engineTune = et.id;
+          this.save.equipped.engineTune = et.id;
+          this._persistSave();
+          this.showToast(`ENGINE TUNE: ${et.name}`);
+          this._renderWorkshopPanel();
+        };
+        eWrap.appendChild(btn);
+      }
+    }
+    const sWrap = document.getElementById('ws-susp-tunes');
+    if (sWrap) {
+      sWrap.innerHTML = '';
+      for (const st of SUSPENSION_TUNES) {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn' + ((this.vehicle.upgrades.suspTune || 'balanced') === st.id ? ' active' : '');
+        btn.textContent = `SUSP: ${st.name}`;
+        btn.onclick = () => {
+          this.audio.playClick();
+          this.vehicle.upgrades.suspTune = st.id;
+          this.save.equipped.suspTune = st.id;
+          this._persistSave();
+          this.focusWorkshopCamera('suspension');
+          this.showToast(`SUSPENSION: ${st.name}`);
+          this._renderWorkshopPanel();
+        };
+        sWrap.appendChild(btn);
+      }
+    }
+
+    // 7. Beadlock Rim Finishes
     const rWrap = document.getElementById('ws-rims');
     rWrap.innerHTML = '';
     for (const r of RIM_FINISHES) {
@@ -732,7 +970,7 @@ class OffroadApp {
       rWrap.appendChild(btn);
     }
 
-    // Real 3D Mechanical & Body Upgrades
+    // 8. Real 3D Mechanical & Body Upgrades
     const uWrap = document.getElementById('ws-parts');
     uWrap.innerHTML = '';
     for (const item of UPGRADE_CATALOG) {
@@ -781,6 +1019,8 @@ class OffroadApp {
       };
       uWrap.appendChild(card);
     }
+
+    this._syncWorkshopReadouts();
   }
 
   _bindInputs() {
@@ -940,6 +1180,95 @@ class OffroadApp {
       b.onclick = () => { this.audio.playClick(); this.focusWorkshopCamera(b.dataset.wsCam); };
     });
 
+    // Live Customizer Inputs (wired once for buttery 60 FPS dragging without DOM rebuild!)
+    const pPick = document.getElementById('ws-custom-paint');
+    if (pPick) {
+      pPick.oninput = () => {
+        this.vehicle.upgrades.paint = 'custom';
+        this.vehicle.upgrades.customPaintHex = pPick.value;
+        this.save.equipped.paint = 'custom';
+        this.save.equipped.customPaintHex = pPick.value;
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        document.querySelectorAll('#ws-paints .swatch-btn').forEach((b) => b.classList.remove('active'));
+      };
+    }
+    const aPick = document.getElementById('ws-custom-accent');
+    if (aPick) {
+      aPick.oninput = () => {
+        this.vehicle.upgrades.accentHex = aPick.value;
+        this.save.equipped.accentHex = aPick.value;
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        document.querySelectorAll('#ws-accents .swatch-btn').forEach((b) => b.classList.remove('active'));
+      };
+    }
+    const bindSlider = (id, applyFn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.oninput = () => {
+        applyFn(Number(el.value));
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        this._syncWorkshopReadouts();
+      };
+    };
+    bindSlider('ws-slider-lift', (cm) => {
+      const v = cm / 100;
+      this.vehicle.upgrades.customLift = v;
+      this.save.equipped.customLift = v;
+    });
+    bindSlider('ws-slider-tire', (pct) => {
+      const v = pct / 100;
+      this.vehicle.upgrades.tireScale = v;
+      this.save.equipped.tireScale = v;
+    });
+    bindSlider('ws-slider-stance', (cm) => {
+      const v = cm / 100;
+      this.vehicle.upgrades.trackStance = v;
+      this.save.equipped.trackStance = v;
+    });
+    bindSlider('ws-slider-tint', (pct) => {
+      const v = pct / 100;
+      this.vehicle.upgrades.windowTint = v;
+      this.save.equipped.windowTint = v;
+    });
+
+    const resetBtn = document.getElementById('btn-ws-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        this.audio.playClick();
+        const curVeh = this.vehicle.vehicleId;
+        const fresh = this._defaultEquipped();
+        fresh.vehicleId = curVeh;
+        Object.assign(this.vehicle.upgrades, fresh);
+        Object.assign(this.save.equipped, fresh);
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        this._renderWorkshopPanel();
+        this.focusWorkshopCamera('overview');
+        this.showToast('CUSTOM BUILD RESET TO STOCK');
+      };
+    }
+
+    // Modern 4x4 Fleet Selector in Lobby
+    const vehRow = document.getElementById('lobby-vehicles');
+    if (vehRow) {
+      for (const v of VEHICLE_CATALOG) {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn' + (this.vehicle.vehicleId === v.id ? ' active' : '');
+        btn.dataset.vehicleId = v.id;
+        btn.textContent = v.shortName;
+        btn.title = v.subtitle;
+        btn.onclick = () => {
+          this.audio.init();
+          this.audio.playClick();
+          this.selectVehicle(v.id);
+        };
+        vehRow.appendChild(btn);
+      }
+    }
+
     // Character outfit customizer in Lobby
     const outfitRow = document.getElementById('lobby-outfits');
     for (const o of CHARACTER_OUTFITS) {
@@ -959,7 +1288,7 @@ class OffroadApp {
   }
 
   recoverVehicle() {
-    let z = Math.max(2.0, Math.min(174.0, this.vehicle.pos.z - 2.0));
+    let z = Math.max(2.0, Math.min(332.0, this.vehicle.pos.z - 2.0));
     // Pick a clean obstacle-free trail centerline position (never drops rig on top of a boulder or tree!)
     const isBlocked = (tx, tz) => {
       for (const r of ROCK_OBSTACLES) {
@@ -1118,7 +1447,7 @@ class OffroadApp {
     if (nextCp) {
       const dist = Math.round(Math.hypot(this.vehicle.pos.x - nextCp.x, this.vehicle.pos.z - nextCp.z));
       const arrow = this._bearingArrowTo(nextCp.x, nextCp.z);
-      objEl.textContent = `${arrow} CHECKPOINT ${nextCp.idx + 1}/5 · ${dist} m`;
+      objEl.textContent = `${arrow} CHECKPOINT ${nextCp.idx + 1}/${this.world.checkpoints.length} · ${dist} m`;
     } else {
       objEl.textContent = '★ EXPEDITION COMPLETE · FREE EXPLORE';
     }
