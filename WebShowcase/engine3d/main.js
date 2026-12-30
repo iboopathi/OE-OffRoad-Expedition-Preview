@@ -1,0 +1,1227 @@
+// OFFROAD: EXPEDITION — Genuine WebGL 2.0 3D Vertical Slice Orchestrator (Three.js r188)
+// Connects: HighlandsWorld + HighlandsLighting + OffroadVehicle3D + ExpeditionCharacterAndWorkshop
+// + Multi-Camera Suite (TPP/FPP/Bonnet/Bumper/Orbit/Photo) + Restrained Post-Processing + Web Audio + HUD.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261230c';
+import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261230c';
+import { OffroadVehicle3D, PAINT_FINISHES, RIM_FINISHES } from './vehicle3d.js?v=20261230c';
+import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261230c';
+import { IntroCinematicDirector } from './intro_cinematic.js?v=20261230c';
+
+const SAVE_KEY = 'oe_expedition_3d_v1';
+
+// Subtle Automotive / SnowRunner Filmic S-Curve Contrast, Natural Color Balance & Delicate Edge Vignette
+const FilmicGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uContrast: { value: 1.07 },
+    uSaturation: { value: 1.04 },
+    uVignette: { value: 0.24 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uContrast;
+    uniform float uSaturation;
+    uniform float uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 c = texel.rgb;
+      // Gentle cinematic S-curve deepening dark conifer & rock shadows while keeping bright sky clean
+      vec3 sCurve = c * c * (3.0 - 2.0 * c);
+      c = mix(c, sCurve, 0.20);
+      c = (c - 0.5) * uContrast + 0.5;
+      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(luma), c, uSaturation);
+      // Warm sunlit highlights + subtle cool atmospheric shadow depth
+      c += vec3(0.010, 0.004, -0.006) * smoothstep(0.45, 0.95, luma);
+      c += vec3(-0.006, 0.002, 0.010) * (1.0 - smoothstep(0.05, 0.45, luma));
+      // Restrained lens vignette
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - dot(d, d) * uVignette * 2.2;
+      c *= clamp(vig, 0.72, 1.0);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), texel.a);
+    }
+  `,
+};
+
+// Workshop upgrade catalog (real 3D mesh + physics upgrades, persisted!)
+const UPGRADE_CATALOG = [
+  { key: 'bumperHeavy', name: 'TUBULAR BULL BAR & LIMB RISERS', cost: 450, cam: 'front',      desc: 'Steel rock bumper, recovery shackles & brush-guard cables.' },
+  { key: 'winch',       name: 'HYDRAULIC RECOVERY WINCH',       cost: 600, cam: 'front',      desc: '12,000 lb steel cable drum winch (press F in mud/rocks).' },
+  { key: 'snorkel',     name: 'A-PILLAR RIVER SNORKEL',         cost: 350, cam: 'front',      desc: 'Raised ram-air intake for deep river ford crossings.' },
+  { key: 'roofRack',    name: 'EXPEDITION ROOF RACK & BOARDS',  cost: 500, cam: 'roof',       desc: 'Tubular rack with traction boards & auxiliary fuel jerrycan.' },
+  { key: 'lightBar',    name: '6-POD ROOF LED LIGHT BAR',       cost: 550, cam: 'roof',       desc: 'High-output trail spotlight illuminating night expeditions.' },
+  { key: 'liftKit',     name: '3.5" COILOVER LIFT KIT',         cost: 750, cam: 'suspension', desc: 'Raises chassis clearance +9 cm & expands rock articulation.' },
+  { key: 'mudTires',    name: '37" EXTREME MUD-TERRAIN TIRES',  cost: 650, cam: 'wheels',     desc: 'Oversized knobby lugs delivering +15% mud & rock traction.' },
+];
+
+const CAMERA_MODES = ['tpp', 'tppFar', 'fpp', 'bonnet', 'bumper', 'wheel', 'drone', 'orbit'];
+const CAMERA_LABELS = {
+  tpp: 'CHASE',
+  tppFar: 'WIDE',
+  fpp: 'COCKPIT',
+  bonnet: 'BONNET',
+  bumper: 'BUMPER',
+  wheel: 'WHEEL',
+  drone: 'DRONE',
+  orbit: '360°',
+};
+
+// Lightweight procedural Web Audio engine driven by actual simulation RPM, surface, impacts & rain
+class ExpeditionAudio {
+  constructor() {
+    this.ctx = null;
+    this.started = false;
+    this.muted = false;
+  }
+  init() {
+    if (this.started) {
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0.0 : 0.24;
+      this.master.connect(this.ctx.destination);
+
+      // Diesel engine dual-oscillator + lowpass cabin filter
+      this.engFilter = this.ctx.createBiquadFilter();
+      this.engFilter.type = 'lowpass';
+      this.engFilter.frequency.value = 260;
+      this.engGain = this.ctx.createGain();
+      this.engGain.gain.value = 0.001;
+      this.engGain.connect(this.engFilter);
+      this.engFilter.connect(this.master);
+
+      this.osc1 = this.ctx.createOscillator();
+      this.osc1.type = 'sawtooth';
+      this.osc1.frequency.value = 46;
+      this.osc2 = this.ctx.createOscillator();
+      this.osc2.type = 'triangle';
+      this.osc2.frequency.value = 92;
+      this.osc1.connect(this.engGain);
+      this.osc2.connect(this.engGain);
+      this.osc1.start();
+      this.osc2.start();
+
+      // Noise generator for rain & tire/water wash
+      const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+      this.noiseSrc = this.ctx.createBufferSource();
+      this.noiseSrc.buffer = buf;
+      this.noiseSrc.loop = true;
+      this.rainFilter = this.ctx.createBiquadFilter();
+      this.rainFilter.type = 'bandpass';
+      this.rainFilter.frequency.value = 1100;
+      this.rainGain = this.ctx.createGain();
+      this.rainGain.gain.value = 0.001;
+      this.noiseSrc.connect(this.rainFilter);
+      this.rainFilter.connect(this.rainGain);
+      this.rainGain.connect(this.master);
+      this.noiseSrc.start();
+      this.started = true;
+    } catch { /* audio optional */ }
+  }
+  setMuted(muted) {
+    this.muted = !!muted;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.muted ? 0.0 : 0.24, this.ctx.currentTime, 0.04);
+    }
+  }
+  toggleMute() {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+  update(rpm, speedMps, rainIntensity, isCockpit, isDriving) {
+    if (!this.started || !this.ctx || this.ctx.state === 'suspended') return;
+    const t = this.ctx.currentTime;
+    if (this.muted) {
+      this.master.gain.setTargetAtTime(0.0, t, 0.04);
+      return;
+    }
+    const baseHz = 36 + (rpm / 5600) * 115;
+    this.osc1.frequency.setTargetAtTime(baseHz, t, 0.06);
+    this.osc2.frequency.setTargetAtTime(baseHz * 2.01, t, 0.06);
+    this.engGain.gain.setTargetAtTime(isDriving ? (0.14 + (rpm / 5600) * 0.14) : 0.035, t, 0.08);
+    // Cockpit muffle cuts high frequencies realistically!
+    this.engFilter.frequency.setTargetAtTime(isCockpit ? 190 : 480, t, 0.08);
+    const rainVol = rainIntensity * (isCockpit ? 0.14 : 0.24) + Math.min(0.18, Math.abs(speedMps) * 0.012);
+    this.rainGain.gain.setTargetAtTime(rainVol, t, 0.12);
+  }
+  playClick() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.value = 640; g.gain.value = 0.07;
+    o.connect(g); g.connect(this.master);
+    o.start(); o.stop(this.ctx.currentTime + 0.055);
+  }
+  playImpact(strength = 1.0) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const amp = Math.min(0.32, 0.09 + strength * 0.06);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(115, t);
+    o.frequency.exponentialRampToValueAtTime(34, t + 0.14);
+    g.gain.setValueAtTime(amp, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g);
+    g.connect(this.master);
+    o.start(t);
+    o.stop(t + 0.17);
+  }
+}
+
+class OffroadApp {
+  constructor() {
+    this.mode = 'lobby'; // 'lobby' | 'driving' | 'workshop'
+    this.camMode = 'tpp';
+    this.qualityTier = 'HIGH';
+    this.weatherKey = 'day';
+    this.save = this._loadSave();
+
+    // Touch + Keyboard input state (with independent left/right touch flags!)
+    this.keys = {};
+    this.touchSteerFlags = { left: false, right: false };
+    this.touchInput = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+    this.input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+
+    // Smooth camera state
+    this.camPos = new THREE.Vector3();
+    this.camLook = new THREE.Vector3();
+    this.workshopCamTargetPos = new THREE.Vector3();
+    this.workshopCamTargetLook = new THREE.Vector3();
+    this.workshopLerpActive = false;
+
+    this.audio = new ExpeditionAudio();
+    this.missionCompleted = false;
+    this.expeditionTime = 0;
+    this.savedDriveState = null; // Preserves pose, fuel & elapsed time across Workshop visits!
+    this.menuOpen = false;
+    this.resultsOpen = false;
+    this._lastImpactMs = 0;
+
+    this.clock = new THREE.Clock();
+    this.fpsAccum = 0;
+    this.fpsFrames = 0;
+    this.currentFps = 60;
+    this.toastTimer = 0;
+    this.paused = false;
+    this.lastSceneStats = { triangles: 0, calls: 0 };
+  }
+
+  _loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p.credits === 'number') {
+          if (typeof p.xp !== 'number') p.xp = 350;
+          return p;
+        }
+      }
+    } catch { /* fallback */ }
+    return {
+      credits: 2400,
+      xp: 350,
+      outfit: 'ranger',
+      owned: { bumperHeavy: true, winch: true, snorkel: true, roofRack: true, lightBar: false, liftKit: false, mudTires: false },
+      equipped: { paint: 'sand', rim: 'gunmetal', bumperHeavy: true, winch: true, snorkel: true, roofRack: true, lightBar: false, liftKit: false, mudTires: false },
+    };
+  }
+
+  _persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* ignore */ }
+  }
+
+  _clearAllInputs() {
+    for (const k of Object.keys(this.keys)) this.keys[k] = false;
+    this.touchSteerFlags.left = false;
+    this.touchSteerFlags.right = false;
+    this.touchInput.steer = 0;
+    this.touchInput.throttle = 0;
+    this.touchInput.brake = 0;
+    this.touchInput.handbrake = false;
+    this.input.steer = 0;
+    this.input.throttle = 0;
+    this.input.brake = 0;
+    this.input.handbrake = false;
+    document.querySelectorAll('.drive-btn.pressed, .pedal-btn.pressed').forEach((el) => el.classList.remove('pressed'));
+  }
+
+  async init() {
+    const container = document.getElementById('viewport');
+    const loadStatus = document.getElementById('load-status');
+
+    // Genuine WebGL 2.0 Renderer with ACES Filmic Tone Mapping & Soft PCF Shadows
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.12, 680);
+
+    // Restrained Cinematic Post-Processing (strict bloom threshold=2.25 so studio clearcoat NEVER glares!)
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.07, 0.32, 2.25);
+    this.outputPass = new OutputPass();
+    this.gradePass = new ShaderPass(FilmicGradeShader);
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.outputPass);
+    this.composer.addPass(this.gradePass);
+
+    // Interactive OrbitControls for Lobby, Workshop & Free-Orbit Driving Camera
+    this.orbit = new OrbitControls(this.camera, this.renderer.domElement);
+    this.orbit.enableDamping = true;
+    this.orbit.dampingFactor = 0.08;
+    this.orbit.maxPolarAngle = Math.PI * 0.485;
+    this.orbit.minDistance = 2.2;
+    this.orbit.maxDistance = 14.0;
+
+    const gltfLoader = new GLTFLoader();
+    const texLoader = new THREE.TextureLoader();
+
+    loadStatus.textContent = 'LOADING PHYSICAL HDRI & ATMOSPHERE...';
+    this.lighting = new HighlandsLighting(this.scene, this.renderer);
+    await this.lighting.applyPreset('day');
+
+    loadStatus.textContent = 'BUILDING 3D HIGHLANDS TERRAIN, PLANAR RIVER & CONIFER FOREST...';
+    this.world = new HighlandsWorld(this.scene, gltfLoader, texLoader);
+    await this.world.build();
+    this.world.syncLighting(this.lighting.sunDir, this.lighting.sunLight.color, false);
+
+    loadStatus.textContent = 'LOADING SCULPTED TRAIL SCOUT 4x4 & 3D COCKPIT...';
+    this.vehicle = new OffroadVehicle3D(this.scene, gltfLoader, texLoader, this.world);
+    await this.vehicle.load();
+    Object.assign(this.vehicle.upgrades, this.save.equipped);
+    this.vehicle.applyUpgrades();
+
+    // Wire solid-obstacle impact audio feedback (throttled cleanly to 180ms)
+    this.vehicle.onCollision = (impact, kind) => {
+      const now = performance.now();
+      if (now - this._lastImpactMs < 180) return;
+      this._lastImpactMs = now;
+      this.audio.playImpact(impact);
+      if (impact > 2.2 && this.mode === 'driving') {
+        const label = kind === 'tree' ? 'TREE TRUNK' : (kind === 'cliff' ? 'ROCK WALL' : 'OBSTACLE');
+        this.showToast(`CHASSIS IMPACT · ${label}`);
+      }
+    };
+
+    loadStatus.textContent = 'LOADING RIGGED EXPEDITION CHARACTER & 3D WORKSHOP...';
+    this.campShop = new ExpeditionCharacterAndWorkshop(this.scene, gltfLoader, texLoader);
+    await this.campShop.build();
+    this.campShop.setCharacterOutfit(this.save.outfit);
+
+    this.intro = new IntroCinematicDirector(this);
+
+    this._bindInputs();
+    this._bindUI();
+    this.applyQualityTier('HIGH');
+
+    // Expose clean QA / Automated Validation handle
+    window.__OE3D__ = this;
+
+    // Auto-play BGMI-style real-time 3D cinematic intro on boot (skippable anytime or via ?skipIntro=1)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('skipIntro') === '1') {
+      this.enterLobby();
+    } else {
+      this.enterIntro(params.get('introVideo'));
+    }
+
+    const loaderEl = document.getElementById('loading-overlay');
+    loaderEl.classList.add('hidden');
+    window.addEventListener('resize', () => this._onResize());
+    this.clock.start();
+    this._animate();
+  }
+
+  _onResize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+  }
+
+  applyQualityTier(tier) {
+    this.qualityTier = tier;
+    const pr = tier === 'HIGH' ? Math.min(window.devicePixelRatio || 1, 2) : (tier === 'MED' ? 1.25 : 0.85);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.shadowMap.enabled = true;
+    this.bloomPass.enabled = (tier === 'HIGH');
+    this.lighting.setQualityTier(tier);
+    this.world.setQualityTier(tier);
+    document.querySelectorAll('[data-gfx]').forEach((b) => b.classList.toggle('active', b.dataset.gfx === tier));
+    this.showToast(`GRAPHICS: ${tier} (SHADOWS ${tier === 'HIGH' ? '2048' : (tier === 'MED' ? '1024' : '512')} · BLOOM ${tier === 'HIGH' ? 'ON' : 'OFF'})`);
+  }
+
+  async setWeatherPreset(key) {
+    this.weatherKey = key;
+    if (this.mode !== 'workshop') {
+      await this.lighting.applyPreset(key);
+      if (this.world) this.world.syncLighting(this.lighting.sunDir, this.lighting.sunLight.color, key === 'night');
+    }
+    this.vehicle.headlightsOn = (key === 'night');
+    this.vehicle.wipersOn = (key === 'monsoon');
+    document.querySelectorAll('[data-wx]').forEach((b) => b.classList.toggle('active', b.dataset.wx === key));
+    this._syncDrivingToggleUI();
+  }
+
+  setPauseMenuOpen(open) {
+    this.menuOpen = !!open;
+    const el = document.getElementById('pause-modal');
+    if (el) el.classList.toggle('hidden', !this.menuOpen);
+    if (this.menuOpen) {
+      this._clearAllInputs();
+      this.setResultsModalOpen(false);
+    }
+  }
+
+  setResultsModalOpen(open) {
+    this.resultsOpen = !!open;
+    const el = document.getElementById('results-modal');
+    if (el) el.classList.toggle('hidden', !this.resultsOpen);
+    if (this.resultsOpen) {
+      this._clearAllInputs();
+      const mins = Math.floor(this.expeditionTime / 60);
+      const secs = Math.floor(this.expeditionTime % 60);
+      const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      const reached = this.world.checkpoints.filter((c) => c.reached).length;
+      const tEl = document.getElementById('res-time');
+      const cpEl = document.getElementById('res-checkpoints');
+      const crEl = document.getElementById('res-total-credits');
+      if (tEl) tEl.textContent = timeStr;
+      if (cpEl) cpEl.textContent = `${reached} / ${this.world.checkpoints.length}`;
+      if (crEl) crEl.textContent = `${this.save.credits.toLocaleString()} CR`;
+    }
+  }
+
+  setPovDrawerOpen(open) {
+    this.povDrawerOpen = !!open;
+    const d = document.getElementById('pov-drawer');
+    const b = document.getElementById('btn-pov-picker');
+    if (d) d.classList.toggle('hidden', !this.povDrawerOpen);
+    if (b) {
+      b.classList.toggle('active', this.povDrawerOpen);
+      b.textContent = this.povDrawerOpen ? 'POV ▴' : 'POV ▾';
+    }
+  }
+
+  enterIntro(optionalVideoUrl = null) {
+    this.setPauseMenuOpen(false);
+    this.setResultsModalOpen(false);
+    this.setPovDrawerOpen(false);
+    this._clearAllInputs();
+    this.toastTimer = 0;
+    document.getElementById('toast-banner')?.classList.remove('show');
+    this.mode = 'intro';
+    this.workshopLerpActive = false;
+    this.campShop.setWorkshopVisible(false);
+    this._syncModeUI();
+    if (this.intro) {
+      this.intro.start(optionalVideoUrl);
+    } else {
+      this.enterLobby();
+    }
+  }
+
+  skipIntro() {
+    if (this.intro && this.intro.active) {
+      this.intro.skip();
+    } else if (this.mode === 'intro') {
+      this.enterLobby();
+    }
+  }
+
+  enterLobby() {
+    this.setPauseMenuOpen(false);
+    this.setResultsModalOpen(false);
+    this.setPovDrawerOpen(false);
+    this._clearAllInputs();
+    if (this.intro && this.intro.active) {
+      this.intro.active = false;
+      const introEl = document.getElementById('intro-overlay');
+      if (introEl) introEl.classList.add('hidden');
+    }
+    this.savedDriveState = null;
+    this.mode = 'lobby';
+    this.workshopLerpActive = false;
+    this.campShop.setCharacterVisible(true);
+    this.campShop.setWorkshopVisible(false);
+    this.lighting.applyPreset(this.weatherKey).then(() => {
+      if (this.world) this.world.syncLighting(this.lighting.sunDir, this.lighting.sunLight.color, this.weatherKey === 'night');
+    });
+
+    // Park TRAIL SCOUT 4x4 naturally at Highlands Basecamp facing diagonal toward the trail & tent
+    const cx = trailCenterX(0);
+    this.vehicle.placeAt(cx - 0.5, 0.2, 0.35);
+
+    // Cinematic 3/4 lobby framing showing BOTH rigged character beside vehicle, tent & forested valley!
+    this.camera.fov = 44;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(cx + 4.3, 4.15, 6.2);
+    this.orbit.target.set(cx + 0.55, 3.25, 0.55);
+    this.orbit.enabled = true;
+    this.orbit.maxDistance = 12.0;
+    this.orbit.minDistance = 2.6;
+    this.orbit.update();
+
+    this._syncModeUI();
+  }
+
+  enterDriving(preservePose = false) {
+    this.setPauseMenuOpen(false);
+    this.setResultsModalOpen(false);
+    this.setPovDrawerOpen(false);
+    this._clearAllInputs();
+    this.mode = 'driving';
+    this.workshopLerpActive = false;
+    this.campShop.setCharacterVisible(false);
+    this.campShop.setWorkshopVisible(false);
+    this.lighting.applyPreset(this.weatherKey).then(() => {
+      if (this.world) this.world.syncLighting(this.lighting.sunDir, this.lighting.sunLight.color, this.weatherKey === 'night');
+    });
+
+    if (preservePose && this.savedDriveState) {
+      // Restore exact pre-workshop trail progress, fuel, mud & elapsed timer!
+      const s = this.savedDriveState;
+      this.vehicle.placeAt(s.x, s.z, s.yaw);
+      this.vehicle.fuel = s.fuel;
+      this.vehicle.mudAmount = s.mudAmount;
+      this.expeditionTime = s.expeditionTime;
+      this.savedDriveState = null;
+    } else if (!preservePose) {
+      this.savedDriveState = null;
+      this.vehicle.placeAt(trailCenterX(2), 2.0);
+      this.vehicle.fuel = 1.0;
+      this.vehicle.mudAmount = 0.0;
+      this.expeditionTime = 0;
+      this.world.clearTireTracks();
+      for (const cp of this.world.checkpoints) {
+        cp.reached = false;
+        cp.flags.forEach((f) => { f.material = cp.activeMat; });
+      }
+      this.missionCompleted = false;
+    }
+
+    this.camera.fov = this._fovForCamMode(this.camMode);
+    this.camera.updateProjectionMatrix();
+    this.orbit.enabled = (this.camMode === 'orbit');
+    this._snapChaseCamera();
+    this._syncModeUI();
+    this._syncDrivingToggleUI();
+  }
+
+  enterWorkshop() {
+    this.setPauseMenuOpen(false);
+    this.setResultsModalOpen(false);
+    this.setPovDrawerOpen(false);
+    this._clearAllInputs();
+
+    // Save current trail progress when opening Workshop mid-expedition so DRIVE RIG returns here!
+    if (this.mode === 'driving') {
+      this.savedDriveState = {
+        x: this.vehicle.pos.x,
+        z: this.vehicle.pos.z,
+        yaw: this.vehicle.yaw,
+        fuel: this.vehicle.fuel,
+        mudAmount: this.vehicle.mudAmount,
+        expeditionTime: this.expeditionTime,
+      };
+    }
+
+    this.mode = 'workshop';
+    this.campShop.setCharacterVisible(false);
+    this.campShop.setWorkshopVisible(true);
+    this.lighting.applyPreset('workshop');
+
+    // Place TRAIL SCOUT 4x4 right on the concrete workshop inspection bay floor!
+    this.vehicle.mudAmount = 0.04;
+    this.vehicle.wetness = 0.04;
+    this.vehicle.placeAt(WORKSHOP_ORIGIN.x, WORKSHOP_ORIGIN.z, 0.32, WORKSHOP_ORIGIN.y + 0.02);
+
+    this.camera.fov = 45;
+    this.camera.updateProjectionMatrix();
+    this.orbit.enabled = true;
+    this.orbit.minDistance = 1.9;
+    this.orbit.maxDistance = 9.5;
+    this.focusWorkshopCamera('overview', true);
+    this._renderWorkshopPanel();
+    this._syncModeUI();
+  }
+
+  focusWorkshopCamera(presetKey, instant = false) {
+    const p = WORKSHOP_CAMERAS[presetKey] || WORKSHOP_CAMERAS.overview;
+    const goalPos = new THREE.Vector3(WORKSHOP_ORIGIN.x + p.pos[0], WORKSHOP_ORIGIN.y + p.pos[1], WORKSHOP_ORIGIN.z + p.pos[2]);
+    const goalTgt = new THREE.Vector3(WORKSHOP_ORIGIN.x + p.target[0], WORKSHOP_ORIGIN.y + p.target[1], WORKSHOP_ORIGIN.z + p.target[2]);
+    if (instant) {
+      this.camera.position.copy(goalPos);
+      this.orbit.target.copy(goalTgt);
+      this.orbit.update();
+      this.workshopLerpActive = false;
+    } else {
+      this.workshopCamTargetPos.copy(goalPos);
+      this.workshopCamTargetLook.copy(goalTgt);
+      this.workshopLerpActive = true;
+    }
+  }
+
+  _fovForCamMode(modeName) {
+    if (modeName === 'fpp') return 66;
+    if (modeName === 'tppFar') return 62;
+    if (modeName === 'bonnet') return 58;
+    if (modeName === 'wheel') return 60;
+    if (modeName === 'drone') return 52;
+    return 55;
+  }
+
+  setCameraMode(modeName) {
+    this.camMode = modeName;
+    this.camera.fov = this._fovForCamMode(modeName);
+    this.camera.updateProjectionMatrix();
+    this.orbit.enabled = (modeName === 'orbit' || this.mode === 'lobby' || this.mode === 'workshop');
+    if (modeName === 'orbit') {
+      this.orbit.target.copy(this.vehicle.pos).add(new THREE.Vector3(0, 1.1, 0));
+      this.camera.position.copy(this.vehicle.pos).add(new THREE.Vector3(4.5, 2.4, 4.5));
+      this.orbit.update();
+    } else if (modeName === 'tpp' || modeName === 'tppFar' || modeName === 'drone') {
+      this._snapChaseCamera();
+    }
+    const lbl = document.getElementById('btn-cam-lbl');
+    if (lbl) lbl.textContent = CAMERA_LABELS[modeName] || 'CHASE';
+    document.querySelectorAll('[data-pov]').forEach((b) => b.classList.toggle('active', b.dataset.pov === modeName));
+    this.showToast(`POV: ${CAMERA_LABELS[modeName] || 'CHASE'}`);
+  }
+
+  cycleCameraMode() {
+    const idx = (CAMERA_MODES.indexOf(this.camMode) + 1) % CAMERA_MODES.length;
+    this.setCameraMode(CAMERA_MODES[idx]);
+  }
+
+  // Teleport helper for quick sector jump / QA validation (Basecamp, Forest, Mud, Rocks, River, Summit)
+  jumpToZone(zoneKey) {
+    const spots = {
+      basecamp: { z: 2.0, lat: 0.0 },
+      forest:   { z: 18, lat: 0.0 },
+      mud:      { z: 50, lat: 0.0 },
+      rocks:    { z: 81.5, lat: -0.45 }, // Right onto the Rocky Pass boulders for articulation!
+      river:    { z: 118, lat: 0.0 },
+      summit:   { z: 162, lat: 0.0 },
+    };
+    const s = spots[zoneKey] || spots.forest;
+    this.setPauseMenuOpen(false);
+    if (this.mode !== 'driving') this.enterDriving(true);
+    this.vehicle.placeAt(trailCenterX(s.z) + s.lat, s.z);
+    this._snapChaseCamera();
+    this.showToast(`SECTOR: ${zoneKey.toUpperCase()}`);
+  }
+
+  _snapChaseCamera() {
+    const back = new THREE.Vector3(-Math.sin(this.vehicle.yaw), 0, -Math.cos(this.vehicle.yaw));
+    const dist = this.camMode === 'tppFar' ? 9.2 : (this.camMode === 'drone' ? 11.5 : 6.4);
+    const height = this.camMode === 'tppFar' ? 3.55 : (this.camMode === 'drone' ? 10.2 : 2.75);
+    this.camPos.copy(this.vehicle.pos).addScaledVector(back, dist).add(new THREE.Vector3(0, height, 0));
+    this.camLook.copy(this.vehicle.pos).add(new THREE.Vector3(0, 1.25, 0));
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+  }
+
+  showToast(msg) {
+    const el = document.getElementById('toast-banner');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    this.toastTimer = 2.6;
+  }
+
+  _syncModeUI() {
+    document.getElementById('lobby-overlay').classList.toggle('hidden', this.mode !== 'lobby');
+    document.getElementById('hud-overlay').classList.toggle('hidden', this.mode !== 'driving');
+    document.getElementById('workshop-overlay').classList.toggle('hidden', this.mode !== 'workshop');
+    document.getElementById('lobby-credits').textContent = `${this.save.credits.toLocaleString()} CR`;
+    document.getElementById('ws-credits').textContent = `${this.save.credits.toLocaleString()} CR`;
+    const wsDrive = document.getElementById('btn-ws-drive');
+    if (wsDrive) wsDrive.textContent = this.savedDriveState ? 'RESUME TRAIL ▶' : 'DRIVE RIG ▶';
+  }
+
+  _syncDrivingToggleUI() {
+    const setAct = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('active', !!on); };
+    setAct('btn-4l', this.vehicle.lowRange4L);
+    setAct('btn-diff', this.vehicle.diffLock);
+    setAct('btn-psi', this.vehicle.airedDown18Psi);
+    setAct('btn-winch', this.vehicle.winchActive);
+    setAct('btn-lights', this.vehicle.headlightsOn);
+    setAct('btn-wipers', this.vehicle.wipersOn);
+    const psiEl = document.getElementById('btn-psi');
+    if (psiEl) psiEl.textContent = this.vehicle.airedDown18Psi ? '18 PSI' : '34 PSI';
+    const muteEl = document.getElementById('btn-mute');
+    if (muteEl) {
+      muteEl.textContent = this.audio.muted ? 'AUDIO: MUTE' : 'AUDIO: ON';
+      muteEl.classList.toggle('active', !this.audio.muted);
+    }
+  }
+
+  _renderWorkshopPanel() {
+    // Paints
+    const pWrap = document.getElementById('ws-paints');
+    pWrap.innerHTML = '';
+    for (const p of PAINT_FINISHES) {
+      const btn = document.createElement('button');
+      btn.className = 'swatch-btn' + (this.vehicle.upgrades.paint === p.id ? ' active' : '');
+      btn.style.background = '#' + p.hex.toString(16).padStart(6, '0');
+      btn.title = p.name;
+      btn.onclick = () => {
+        this.audio.playClick();
+        this.vehicle.upgrades.paint = p.id;
+        this.save.equipped.paint = p.id;
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        this.focusWorkshopCamera('overview');
+        this._renderWorkshopPanel();
+      };
+      pWrap.appendChild(btn);
+    }
+
+    // Rim Finishes
+    const rWrap = document.getElementById('ws-rims');
+    rWrap.innerHTML = '';
+    for (const r of RIM_FINISHES) {
+      const btn = document.createElement('button');
+      btn.className = 'chip-btn' + (this.vehicle.upgrades.rim === r.id ? ' active' : '');
+      btn.textContent = r.name;
+      btn.onclick = () => {
+        this.audio.playClick();
+        this.vehicle.upgrades.rim = r.id;
+        this.save.equipped.rim = r.id;
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        this.focusWorkshopCamera('wheels');
+        this._renderWorkshopPanel();
+      };
+      rWrap.appendChild(btn);
+    }
+
+    // Real 3D Mechanical & Body Upgrades
+    const uWrap = document.getElementById('ws-parts');
+    uWrap.innerHTML = '';
+    for (const item of UPGRADE_CATALOG) {
+      const owned = !!this.save.owned[item.key];
+      const equipped = !!this.vehicle.upgrades[item.key];
+      const card = document.createElement('div');
+      card.className = 'part-card' + (equipped ? ' equipped' : '');
+      card.innerHTML = `
+        <div class="part-head">
+          <span class="part-name">${item.name}</span>
+          <span class="part-tag">${equipped ? 'INSTALLED' : (owned ? 'OWNED' : item.cost + ' CR')}</span>
+        </div>
+        <div class="part-desc">${item.desc}</div>
+        <div class="part-actions">
+          <button class="mini-btn inspect-btn">INSPECT 3D</button>
+          <button class="mini-btn primary act-btn">${equipped ? 'REMOVE' : (owned ? 'INSTALL' : 'PURCHASE & INSTALL')}</button>
+        </div>
+      `;
+      card.querySelector('.inspect-btn').onclick = () => {
+        this.audio.playClick();
+        this.focusWorkshopCamera(item.cam);
+      };
+      card.querySelector('.act-btn').onclick = () => {
+        this.audio.playClick();
+        this.focusWorkshopCamera(item.cam);
+        if (!owned) {
+          if (this.save.credits < item.cost) {
+            this.showToast(`NEED ${item.cost} CR TO PURCHASE`);
+            return;
+          }
+          this.save.credits -= item.cost;
+          this.save.owned[item.key] = true;
+          this.vehicle.upgrades[item.key] = true;
+          this.save.equipped[item.key] = true;
+          this.showToast(`INSTALLED: ${item.name}`);
+        } else {
+          const next = !equipped;
+          this.vehicle.upgrades[item.key] = next;
+          this.save.equipped[item.key] = next;
+          this.showToast(`${next ? 'INSTALLED' : 'REMOVED'}: ${item.name}`);
+        }
+        this.vehicle.applyUpgrades();
+        this._persistSave();
+        this._syncModeUI();
+        this._renderWorkshopPanel();
+      };
+      uWrap.appendChild(card);
+    }
+  }
+
+  _bindInputs() {
+    window.addEventListener('keydown', (e) => {
+      this.audio.init();
+      const k = e.code;
+      if (this.mode === 'intro') {
+        if (k === 'Space' || k === 'Enter' || k === 'Escape') {
+          e.preventDefault();
+          this.skipIntro();
+        }
+        return;
+      }
+      if (k === 'Escape' && this.mode === 'driving') {
+        e.preventDefault();
+        if (this.resultsOpen) this.setResultsModalOpen(false);
+        else this.setPauseMenuOpen(!this.menuOpen);
+        return;
+      }
+      if (this.menuOpen || this.resultsOpen) return;
+      this.keys[k] = true;
+      if (this.mode !== 'driving') return;
+      if (k === 'KeyC') this.cycleCameraMode();
+      else if (k === 'KeyV') this.setCameraMode(this.camMode === 'fpp' ? 'tpp' : 'fpp');
+      else if (k.startsWith('Digit') && k.length === 6) {
+        const n = parseInt(k[5], 10);
+        if (n >= 1 && n <= CAMERA_MODES.length) this.setCameraMode(CAMERA_MODES[n - 1]);
+      }
+      else if (k === 'KeyL') { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4L LOW-RANGE ENGAGED' : '4H HIGH-RANGE'); }
+      else if (k === 'KeyK') { this.vehicle.diffLock = !this.vehicle.diffLock; this._syncDrivingToggleUI(); this.showToast(this.vehicle.diffLock ? 'DIFF LOCK ENGAGED' : 'DIFF OPEN'); }
+      else if (k === 'KeyP') { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? 'TIRES AIRED DOWN: 18 PSI' : 'TIRES INFLATED: 34 PSI'); }
+      else if (k === 'KeyF') { this.showToast(this.vehicle.toggleWinch()); this._syncDrivingToggleUI(); }
+      else if (k === 'KeyH') { this.vehicle.headlightsOn = !this.vehicle.headlightsOn; this._syncDrivingToggleUI(); }
+      else if (k === 'KeyX') { this.vehicle.wipersOn = !this.vehicle.wipersOn; this._syncDrivingToggleUI(); }
+      else if (k === 'KeyR') { this.recoverVehicle(); }
+      else if (k === 'KeyM') { this.audio.toggleMute(); this._syncDrivingToggleUI(); this.showToast(this.audio.muted ? 'AUDIO MUTED' : 'AUDIO UNMUTED'); }
+    });
+    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+
+    // Prevent stuck pedals/steering when switching browser tabs or losing window focus!
+    window.addEventListener('blur', () => this._clearAllInputs());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this._clearAllInputs();
+    });
+
+    // Bulletproof Multi-Touch & Pointer Controls with per-button active pointer tracking + pointer capture
+    const syncTouchSteer = () => {
+      this.touchInput.steer = (this.touchSteerFlags.left ? 1 : 0) - (this.touchSteerFlags.right ? 1 : 0);
+    };
+    const bindHold = (id, onChange) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const activePointers = new Set();
+      const start = (ev) => {
+        ev.preventDefault();
+        this.audio.init();
+        const pid = ev.pointerId ?? 0;
+        activePointers.add(pid);
+        try { if (ev.pointerId !== undefined) el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
+        el.classList.add('pressed');
+        onChange(true);
+      };
+      const end = (ev) => {
+        ev.preventDefault();
+        const pid = ev.pointerId ?? 0;
+        activePointers.delete(pid);
+        try { if (ev.pointerId !== undefined && el.hasPointerCapture?.(ev.pointerId)) el.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
+        if (activePointers.size === 0) {
+          el.classList.remove('pressed');
+          onChange(false);
+        }
+      };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('lostpointercapture', () => {
+        activePointers.clear();
+        el.classList.remove('pressed');
+        onChange(false);
+      });
+    };
+    bindHold('ctrl-left',      (down) => { this.touchSteerFlags.left = down; syncTouchSteer(); });
+    bindHold('ctrl-right',     (down) => { this.touchSteerFlags.right = down; syncTouchSteer(); });
+    bindHold('ctrl-gas',       (down) => { this.touchInput.throttle = down ? 1 : 0; });
+    bindHold('ctrl-brake',     (down) => { this.touchInput.brake = down ? 1 : 0; });
+    bindHold('ctrl-handbrake', (down) => { this.touchInput.handbrake = down; });
+  }
+
+  _bindUI() {
+    // BGMI Cinematic Intro buttons (Skip, Sound Toggle, Replay from Lobby & Tap-to-Unlock Audio)
+    const skipIntroBtn = document.getElementById('btn-skip-intro');
+    if (skipIntroBtn) skipIntroBtn.onclick = (e) => { e.stopPropagation(); this.audio.init(); this.audio.playClick(); this.skipIntro(); };
+    const introSoundBtn = document.getElementById('btn-intro-sound');
+    if (introSoundBtn) introSoundBtn.onclick = (e) => { e.stopPropagation(); this.intro?.toggleSound(); this._syncDrivingToggleUI(); };
+    const introOverlay = document.getElementById('intro-overlay');
+    if (introOverlay) introOverlay.addEventListener('pointerdown', () => { this.audio.init(); });
+    const replayIntroBtn = document.getElementById('btn-replay-intro');
+    if (replayIntroBtn) replayIntroBtn.onclick = () => { this.audio.init(); this.audio.playClick(); this.enterIntro(); };
+
+    document.getElementById('btn-start-exp').onclick = () => { this.audio.init(); this.audio.playClick(); this.enterDriving(false); };
+    document.getElementById('btn-open-workshop').onclick = () => { this.audio.init(); this.audio.playClick(); this.enterWorkshop(); };
+    document.getElementById('btn-ws-back').onclick = () => { this.audio.playClick(); this.enterLobby(); };
+    document.getElementById('btn-ws-drive').onclick = () => {
+      this.audio.playClick();
+      // Preserve expedition progress if we came from an active drive; otherwise start fresh!
+      this.enterDriving(!!this.savedDriveState);
+    };
+    document.getElementById('btn-hud-lobby').onclick = () => { this.audio.playClick(); this.enterLobby(); };
+    document.getElementById('btn-hud-workshop').onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
+    document.getElementById('btn-hud-menu').onclick = () => { this.audio.init(); this.audio.playClick(); this.setPauseMenuOpen(!this.menuOpen); };
+    document.getElementById('btn-cam').onclick = () => { this.audio.playClick(); this.cycleCameraMode(); };
+    const povBtn = document.getElementById('btn-pov-picker');
+    if (povBtn) povBtn.onclick = () => { this.audio.playClick(); this.setPovDrawerOpen(!this.povDrawerOpen); };
+    document.querySelectorAll('[data-pov]').forEach((b) => {
+      b.onclick = () => {
+        this.audio.playClick();
+        this.setCameraMode(b.dataset.pov);
+        this.setPovDrawerOpen(false);
+      };
+    });
+    document.getElementById('btn-recover').onclick = () => { this.audio.playClick(); this.recoverVehicle(); };
+
+    // Pause / Quick Menu controls
+    document.getElementById('btn-menu-resume').onclick = () => { this.audio.playClick(); this.setPauseMenuOpen(false); };
+    document.getElementById('btn-menu-restart').onclick = () => { this.audio.playClick(); this.enterDriving(false); this.showToast('EXPEDITION RESTARTED'); };
+    document.getElementById('btn-menu-workshop').onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
+    document.getElementById('btn-menu-lobby').onclick = () => { this.audio.playClick(); this.enterLobby(); };
+    document.getElementById('btn-mute').onclick = () => {
+      this.audio.init();
+      const muted = this.audio.toggleMute();
+      this._syncDrivingToggleUI();
+      this.showToast(muted ? 'AUDIO MUTED' : 'AUDIO ENABLED');
+    };
+    document.querySelectorAll('[data-sector]').forEach((b) => {
+      b.onclick = () => { this.audio.playClick(); this.jumpToZone(b.dataset.sector); };
+    });
+
+    // Expedition Results modal controls
+    document.getElementById('btn-res-freeroam').onclick = () => { this.audio.playClick(); this.setResultsModalOpen(false); this.showToast('FREE ROAM MODE'); };
+    document.getElementById('btn-res-replay').onclick = () => { this.audio.playClick(); this.enterDriving(false); this.showToast('NEW HIGHLANDS RUN'); };
+    document.getElementById('btn-res-workshop').onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
+
+    document.getElementById('btn-4l').onclick = () => { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4L LOW-RANGE ENGAGED' : '4H HIGH-RANGE'); };
+    document.getElementById('btn-diff').onclick = () => { this.vehicle.diffLock = !this.vehicle.diffLock; this._syncDrivingToggleUI(); this.showToast(this.vehicle.diffLock ? 'DIFF LOCK ENGAGED' : 'DIFF OPEN'); };
+    document.getElementById('btn-psi').onclick = () => { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? '18 PSI AIR-DOWN' : '34 PSI TRAIL'); };
+    document.getElementById('btn-winch').onclick = () => { this.showToast(this.vehicle.toggleWinch()); this._syncDrivingToggleUI(); };
+    document.getElementById('btn-lights').onclick = () => { this.vehicle.headlightsOn = !this.vehicle.headlightsOn; this._syncDrivingToggleUI(); };
+    document.getElementById('btn-wipers').onclick = () => { this.vehicle.wipersOn = !this.vehicle.wipersOn; this._syncDrivingToggleUI(); };
+
+    document.querySelectorAll('[data-wx]').forEach((b) => {
+      b.onclick = () => { this.audio.init(); this.audio.playClick(); this.setWeatherPreset(b.dataset.wx); };
+    });
+    document.querySelectorAll('[data-gfx]').forEach((b) => {
+      b.onclick = () => { this.audio.init(); this.audio.playClick(); this.applyQualityTier(b.dataset.gfx); };
+    });
+    document.querySelectorAll('[data-ws-cam]').forEach((b) => {
+      b.onclick = () => { this.audio.playClick(); this.focusWorkshopCamera(b.dataset.wsCam); };
+    });
+
+    // Character outfit customizer in Lobby
+    const outfitRow = document.getElementById('lobby-outfits');
+    for (const o of CHARACTER_OUTFITS) {
+      const btn = document.createElement('button');
+      btn.className = 'chip-btn' + (this.save.outfit === o.id ? ' active' : '');
+      btn.textContent = o.name;
+      btn.onclick = () => {
+        this.audio.playClick();
+        this.save.outfit = o.id;
+        this.campShop.setCharacterOutfit(o.id);
+        this._persistSave();
+        outfitRow.querySelectorAll('.chip-btn').forEach((c) => c.classList.remove('active'));
+        btn.classList.add('active');
+      };
+      outfitRow.appendChild(btn);
+    }
+  }
+
+  recoverVehicle() {
+    let z = Math.max(2.0, Math.min(174.0, this.vehicle.pos.z - 2.0));
+    // Pick a clean obstacle-free trail centerline position (never drops rig on top of a boulder or tree!)
+    const isBlocked = (tx, tz) => {
+      for (const r of ROCK_OBSTACLES) {
+        const rx = trailCenterX(r.z) + r.lat;
+        if (Math.hypot(tx - rx, tz - r.z) < r.r + 1.8) return true;
+      }
+      if (this.world?.solidColliders) {
+        for (const c of this.world.solidColliders) {
+          if (Math.hypot(tx - c.x, tz - c.z) < c.r + 2.0) return true;
+        }
+      }
+      return false;
+    };
+    let rx = trailCenterX(z);
+    for (let step = 0; step < 8 && isBlocked(rx, z); step++) {
+      z = Math.max(2.0, z - 2.0);
+      rx = trailCenterX(z);
+    }
+    this.vehicle.placeAt(rx, z);
+    // Emergency jerrycan recovery prevents permanent fuel-starvation soft-lock!
+    if (this.vehicle.fuel < 0.25) this.vehicle.fuel = 0.25;
+    this._snapChaseCamera();
+    this.showToast('RECOVERED TO CLEAR TRAIL');
+  }
+
+  _updateDrivingCamera(dt) {
+    if (this.camMode === 'orbit') {
+      const tgt = this.vehicle.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+      const delta = tgt.clone().sub(this.orbit.target);
+      this.orbit.target.copy(tgt);
+      this.camera.position.add(delta);
+      this.orbit.update();
+      return;
+    }
+
+    if (this.camMode === 'fpp') {
+      this.vehicle.getCockpitCameraPose(this.camPos, this.camLook);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    if (this.camMode === 'bonnet') {
+      this.vehicle.getBonnetCameraPose(this.camPos, this.camLook);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    if (this.camMode === 'bumper') {
+      this.vehicle.getBumperCameraPose(this.camPos, this.camLook);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    if (this.camMode === 'wheel') {
+      this.vehicle.getWheelCameraPose(this.camPos, this.camLook);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    if (this.camMode === 'drone') {
+      // Tactical Elevated 45-degree Scout-Drone Overhead POV for spotting mud ruts, rocks & river depth!
+      const back = new THREE.Vector3(-Math.sin(this.vehicle.yaw), 0, -Math.cos(this.vehicle.yaw));
+      const desired = this.vehicle.pos.clone().addScaledVector(back, 11.2).add(new THREE.Vector3(0, 10.6, 0));
+      const groundAtCam = sampleTerrain(desired.x, desired.z).height + 3.5;
+      if (desired.y < groundAtCam) desired.y = groundAtCam;
+      this.camPos.lerp(desired, Math.min(1, dt * 5.0));
+      const desiredLook = this.vehicle.pos.clone().addScaledVector(back, -5.5).add(new THREE.Vector3(0, 0.8, 0));
+      this.camLook.lerp(desiredLook, Math.min(1, dt * 7.0));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    // Smooth Speed-Sensitive Third-Person Chase / Wide Scenic Camera with Terrain Collision Avoidance!
+    const isWide = this.camMode === 'tppFar';
+    const speedFactor = Math.min(1, Math.abs(this.vehicle.speedMps) / 18);
+    const dist = (isWide ? 9.1 : 6.2) + speedFactor * (isWide ? 1.55 : 1.15);
+    const height = (isWide ? 3.55 : 2.45) + speedFactor * 0.28;
+    const back = new THREE.Vector3(-Math.sin(this.vehicle.yaw), 0, -Math.cos(this.vehicle.yaw));
+    const desired = this.vehicle.pos.clone().addScaledVector(back, dist).add(new THREE.Vector3(0, height, 0));
+
+    // Terrain & boulder clearance collision avoidance so camera NEVER clips through the ground!
+    const groundAtCam = sampleTerrain(desired.x, desired.z).height + 1.15;
+    if (desired.y < groundAtCam) desired.y = groundAtCam;
+
+    this.camPos.lerp(desired, Math.min(1, dt * 6.5));
+    const desiredLook = this.vehicle.pos.clone().add(new THREE.Vector3(0, isWide ? 1.65 : 1.32, 0)).addScaledVector(back, isWide ? -3.2 : -2.0);
+    this.camLook.lerp(desiredLook, Math.min(1, dt * 8.5));
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+  }
+
+  _bearingArrowTo(tx, tz) {
+    const targetYaw = Math.atan2(tx - this.vehicle.pos.x, tz - this.vehicle.pos.z);
+    let delta = targetYaw - this.vehicle.yaw;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    // Vehicle yaw: +delta = target is to the left (CCW), -delta = target is to the right (CW)
+    const arrows = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'];
+    const idx = ((Math.round(delta / (Math.PI / 4)) % 8) + 8) % 8;
+    return arrows[idx];
+  }
+
+  _updateHUD(dt) {
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) document.getElementById('toast-banner').classList.remove('show');
+    }
+    if (this.mode !== 'driving') return;
+
+    if (!this.menuOpen && !this.resultsOpen && !this.missionCompleted) {
+      this.expeditionTime += dt;
+    }
+
+    const kmh = Math.round(Math.abs(this.vehicle.speedMps) * 3.6);
+    document.getElementById('hud-speed').textContent = String(kmh).padStart(2, '0');
+    document.getElementById('hud-gear').textContent = this.vehicle.gear < 0 ? 'R' : (this.vehicle.lowRange4L ? `L${this.vehicle.gear}` : `D${this.vehicle.gear}`);
+    document.getElementById('hud-rpm-fill').style.width = `${Math.min(100, ((this.vehicle.rpm - 750) / 4850) * 100)}%`;
+    document.getElementById('hud-fuel-fill').style.width = `${Math.round(this.vehicle.fuel * 100)}%`;
+    document.getElementById('hud-zone').textContent = this.vehicle.currentZone.toUpperCase();
+    document.getElementById('hud-surface').textContent = (SURFACE_PHYSICS[this.vehicle.currentSurface]?.label || 'DIRT');
+    document.getElementById('hud-fps').textContent = `${this.currentFps} FPS`;
+
+    // Checkpoint progression
+    let nextCp = null;
+    for (const cp of this.world.checkpoints) {
+      if (!cp.reached) {
+        if (Math.hypot(this.vehicle.pos.x - cp.x, this.vehicle.pos.z - cp.z) < 7.5) {
+          cp.reached = true;
+          cp.flags.forEach((f) => { f.material = cp.doneMat; });
+          this.save.credits += 150;
+          this.vehicle.fuel = Math.min(1.0, this.vehicle.fuel + 0.20);
+          this._persistSave();
+          this.audio.playClick();
+          this.showToast(`CHECKPOINT ${cp.idx + 1}/${this.world.checkpoints.length} · +150 CR · +20% FUEL`);
+          if (cp.idx === this.world.checkpoints.length - 1 && !this.missionCompleted) {
+            this.missionCompleted = true;
+            this.save.credits += 500;
+            this.save.xp = (this.save.xp || 0) + 300;
+            this._persistSave();
+            this._syncModeUI();
+            this.showToast('HIGHLANDS EXPEDITION COMPLETE · +500 CR');
+            this.setResultsModalOpen(true);
+          }
+        } else {
+          nextCp = cp;
+          break;
+        }
+      }
+    }
+    const objEl = document.getElementById('hud-objective');
+    if (nextCp) {
+      const dist = Math.round(Math.hypot(this.vehicle.pos.x - nextCp.x, this.vehicle.pos.z - nextCp.z));
+      const arrow = this._bearingArrowTo(nextCp.x, nextCp.z);
+      objEl.textContent = `${arrow} CHECKPOINT ${nextCp.idx + 1}/5 · ${dist} m`;
+    } else {
+      objEl.textContent = '★ EXPEDITION COMPLETE · FREE EXPLORE';
+    }
+  }
+
+  renderSingleFrame(dt = 0.016) {
+    // BGMI-style real-time 3D cinematic intro pipeline
+    if (this.mode === 'intro' && this.intro && this.intro.active) {
+      this.intro.update(dt);
+      this.campShop.update(dt);
+      const focusAnchor = (this.intro.currentShotIdx === 0) ? this.camera.position : this.vehicle.pos;
+      const invMat = this.vehicle.root.matrixWorld.clone().invert();
+      this.lighting.update(dt, focusAnchor, invMat);
+      this.audio.update(this.vehicle.rpm, 0, 0, this.intro.currentShotIdx === 2, this.intro.currentShotIdx === 1 || this.intro.currentShotIdx === 2);
+
+      if (this.bloomPass.enabled) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+      this.lastSceneStats.triangles = this.renderer.info.render.triangles;
+      this.lastSceneStats.calls = this.renderer.info.render.calls;
+      return;
+    }
+
+    // Gather live keyboard + touch driving inputs (ZERO auto-throttle or auto-steer!)
+    const kbSteer = (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0) - (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0);
+    const kbGas   = (this.keys['KeyW'] || this.keys['ArrowUp']) ? 1 : 0;
+    const kbBrake = (this.keys['KeyS'] || this.keys['ArrowDown']) ? 1 : 0;
+    const kbHB    = !!this.keys['Space'];
+
+    this.input.steer = Math.abs(this.touchInput.steer) > 0.01 ? this.touchInput.steer : kbSteer;
+    this.input.throttle = Math.max(this.touchInput.throttle, kbGas);
+    this.input.brake = Math.max(this.touchInput.brake, kbBrake);
+    this.input.handbrake = this.touchInput.handbrake || kbHB;
+
+    const isNight = (this.weatherKey === 'night') && (this.mode !== 'workshop');
+    const rainVal = (this.mode === 'workshop') ? 0 : this.lighting.rainIntensity;
+    const simPaused = this.menuOpen || this.resultsOpen;
+
+    if (this.mode === 'driving') {
+      if (!simPaused) {
+        this.vehicle.stepPhysics(dt, this.input, rainVal, isNight);
+      } else {
+        this.vehicle._syncVisualTransform(0, isNight, false);
+      }
+      this._updateDrivingCamera(simPaused ? 0 : dt);
+    } else if (this.mode === 'lobby') {
+      this.vehicle._syncVisualTransform(dt, isNight, false);
+      this.orbit.update();
+    } else if (this.mode === 'workshop') {
+      this.vehicle._syncVisualTransform(dt, false, false);
+      if (this.workshopLerpActive) {
+        this.camera.position.lerp(this.workshopCamTargetPos, Math.min(1, dt * 6.0));
+        this.orbit.target.lerp(this.workshopCamTargetLook, Math.min(1, dt * 6.0));
+        if (this.camera.position.distanceTo(this.workshopCamTargetPos) < 0.04) this.workshopLerpActive = false;
+      }
+      this.orbit.update();
+    }
+
+    // Update animated world (with smart river planar reflection culling!), character, shadows & 3D rain
+    this.world.update(simPaused ? 0 : dt, rainVal * 0.9 + 0.12, this.vehicle.pos, this.mode === 'workshop');
+    this.campShop.update(dt);
+    const invMat = this.vehicle.root.matrixWorld.clone().invert();
+    this.lighting.update(simPaused ? 0 : dt, this.vehicle.pos, invMat);
+
+    // Update Live Rear-View & Side Mirror RenderTarget ONLY when cockpit mirrors are actually visible!
+    if (this.mode === 'driving' && this.camMode === 'fpp') {
+      this.vehicle.updateLiveMirrors(this.renderer, this.qualityTier);
+    }
+
+    this.audio.update(this.vehicle.rpm, this.vehicle.speedMps, rainVal, this.camMode === 'fpp', this.mode === 'driving' && !simPaused);
+    this._updateHUD(dt);
+
+    if (this.bloomPass.enabled) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+    this.lastSceneStats.triangles = this.renderer.info.render.triangles;
+    this.lastSceneStats.calls = this.renderer.info.render.calls;
+  }
+
+  _animate() {
+    requestAnimationFrame(() => this._animate());
+    if (this.paused) return;
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    this.fpsAccum += dt;
+    this.fpsFrames++;
+    if (this.fpsAccum >= 0.5) {
+      this.currentFps = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+
+    this.renderSingleFrame(dt);
+  }
+}
+
+const app = new OffroadApp();
+app.init().catch((err) => {
+  console.error('[OFFROAD 3D INIT ERROR]', err);
+  const st = document.getElementById('load-status');
+  if (st) st.textContent = `INIT ERROR: ${err.message}`;
+});

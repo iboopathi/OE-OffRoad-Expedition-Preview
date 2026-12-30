@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OFFROAD: EXPEDITION — Every Trail Has a Story</title>
+  <style>
+    :root {
+      --charcoal: #14181a;
+      --graphite: #1f2528;
+      --forest: #3b5241;
+      --sand: #d9c7a3;
+      --white: #f4f5f2;
+      --orange: #d96b27;
+      --muted: #98a29d;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--charcoal); color: var(--white); }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--charcoal); color: var(--white); overflow-x: hidden; line-height: 1.5; }
+    a { color: inherit; text-decoration: none; }
+    .glass-panel { background: rgba(20, 24, 26, 0.86); backdrop-filter: blur(10px); border: 1px solid rgba(217, 199, 163, 0.16); }
+    .stat-fill { transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+    .hero-scrim { background: linear-gradient(180deg, rgba(20,24,26,0.55) 0%, rgba(20,24,26,0.38) 45%, rgba(20,24,26,0.96) 100%); }
+    .fixed { position: fixed; } .relative { position: relative; } .absolute { position: absolute; }
+    .inset-0 { inset: 0; } .inset-x-0 { left: 0; right: 0; } .top-0 { top: 0; } .z-10 { z-index: 10; } .z-40 { z-index: 40; }
+    .w-full { width: 100%; } .h-full { height: 100%; } .h-16 { height: 64px; } .min-h-screen { min-height: 100vh; }
+    .max-w-6xl { max-width: 1152px; } .max-w-2xl { max-width: 672px; } .mx-auto { margin-left: auto; margin-right: auto; }
+    .flex { display: flex; } .inline-flex { display: inline-flex; } .grid { display: grid; } .hidden { display: none; }
+    .items-center { align-items: center; } .items-end { align-items: flex-end; } .justify-between { justify-content: space-between; }
+    .flex-wrap { flex-wrap: wrap; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .gap-4 { gap: 16px; } .gap-6 { gap: 24px; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .px-3 { padding-left: 12px; padding-right: 12px; } .px-4 { padding-left: 16px; padding-right: 16px; } .px-5 { padding-left: 20px; padding-right: 20px; }
+    .py-1 { padding-top: 4px; padding-bottom: 4px; } .py-2 { padding-top: 8px; padding-bottom: 8px; } .py-3 { padding-top: 12px; padding-bottom: 12px; } .py-20 { padding-top: 64px; padding-bottom: 64px; }
+    .p-4 { padding: 16px; } .pb-16 { padding-bottom: 64px; } .pt-28 { padding-top: 112px; } .pt-4 { padding-top: 16px; } .pt-2 { padding-top: 8px; } .mt-1 { margin-top: 4px; }
+    .rounded-lg { border-radius: 8px; } .rounded-xl { border-radius: 12px; } .rounded-full { border-radius: 9999px; }
+    .text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; } .text-2xl { font-size: 24px; } .text-4xl { font-size: 40px; }
+    .font-bold { font-weight: 700; } .font-black { font-weight: 900; } .font-semibold { font-weight: 600; } .font-medium { font-weight: 500; }
+    .tracking-wider { letter-spacing: 0.05em; } .tracking-tight { letter-spacing: -0.025em; } .leading-none { line-height: 1; }
+    .overflow-hidden { overflow: hidden; } .cursor-pointer { cursor: pointer; }
+    .space-y-4 > * + * { margin-top: 16px; } .space-y-8 > * + * { margin-top: 32px; }
+    @media (min-width: 768px) { .md\:flex { display: flex; } .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Sticky Navigation -->
+  <header class="fixed top-0 inset-x-0 z-40 glass-panel">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#d96b27]"></span>
+        <span class="font-bold tracking-wider text-sm sm:text-base text-[#f4f5f2]">OFFROAD: EXPEDITION</span>
+      </div>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-semibold tracking-wide text-[#98a29d]">
+        <a href="#highlands" class="hover:text-[#d9c7a3] transition">THE HIGHLANDS</a>
+        <a href="#vehicles" class="hover:text-[#d9c7a3] transition">GARAGE LINEUP</a>
+        <a href="#higgsfield" class="hover:text-[#d9c7a3] transition">HIGGSFIELD AI VFX</a>
+        <a href="#tech" class="hover:text-[#d9c7a3] transition">UNITY 6 TECH</a>
+      </nav>
+      <a href="#higgsfield" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-[#d96b27] text-[#14181a] hover:brightness-110 transition">
+        PREVIEW VIDEO FX
+      </a>
+    </div>
+  </header>
+
+  <!-- HERO SECTION WITH HIGGSFIELD VIDEO / CANVAS FALLBACK + GSAP TIMELINE -->
+  <section class="relative min-h-screen flex items-end pb-16 pt-28 overflow-hidden">
+    <!-- Procedural Western Ghats Fallback Canvas (renders cleanly whenever MP4 is absent) -->
+    <canvas id="hero-fallback-canvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
+
+    <!-- Higgsfield AI MP4 Hero Slot (auto-fades in when user loads local MP4 or media/MainMenu_HighlandsLoop.mp4 is hosted) -->
+    <video id="hero-higgsfield-video" class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-700"
+           autoplay muted loop playsinline></video>
+
+    <div class="absolute inset-0 hero-scrim"></div>
+
+    <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 w-full space-y-8">
+      <div class="max-w-2xl space-y-4">
+        <div class="gsap-hero inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#1f2528]/90 border border-[#d9c7a3]/25 text-[#d9c7a3]">
+          <span>UNITY 6.3 LTS · URP · ANDROID &amp; iOS</span>
+          <span class="opacity-40">|</span>
+          <span id="video-slot-badge">Live Canvas Backdrop (Drop Higgsfield MP4)</span>
+        </div>
+
+        <h1 class="gsap-hero text-4xl sm:text-6xl font-black tracking-tight leading-none text-[#f4f5f2]">
+          OFFROAD:<br /><span class="text-[#d9c7a3]">EXPEDITION</span>
+        </h1>
+
+        <p class="gsap-hero text-base sm:text-lg text-[#d9c7a3]/90 font-medium">
+          Every Trail Has a Story. Master realistic 4x4 suspension, mud traction, river hydrodynamics, and monsoon climbs across the Western Ghats-inspired Highlands.
+        </p>
+
+        <div class="gsap-hero flex flex-wrap items-center gap-3 pt-2">
+          <a href="play.html" class="px-5 py-3 rounded-lg text-sm font-black bg-[#d96b27] text-[#0e1214] shadow-lg hover:brightness-110 transition">
+            ▶ Launch WebGL 2.0 3D Vertical Slice (Three.js r188)
+          </a>
+          <a href="#vehicles" class="px-5 py-3 rounded-lg text-sm font-bold bg-[#1f2528] border border-[#d9c7a3]/30 text-[#d9c7a3] hover:brightness-110 transition">
+            Explore 3 Vehicle Classes
+          </a>
+          <label class="px-5 py-3 rounded-lg text-sm font-bold bg-[#3b5241] text-[#f4f5f2] hover:brightness-110 transition cursor-pointer">
+            Test Local Higgsfield .MP4
+            <input id="local-mp4-input" type="file" accept="video/mp4,video/webm" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- GSAP Animated Telemetry KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4">
+        <div class="gsap-kpi glass-panel rounded-xl p-4">
+          <div class="text-xs text-[#98a29d]">Connected World</div>
+          <div class="text-2xl font-black text-[#d9c7a3] mt-1"><span class="counter" data-target="6">6</span> Zones</div>
+          <div class="text-xs text-[#98a29d]">480×480m Seamless Highlands</div>
+        </div>
+        <div class="gsap-kpi glass-panel rounded-xl p-4">
+          <div class="text-xs text-[#98a29d]">Surface Physics</div>
+          <div class="text-2xl font-black text-[#f4f5f2] mt-1"><span class="counter" data-target="8">8</span> Profiles</div>
+          <div class="text-xs text-[#98a29d]">Mud, Wet Clay, Rock, Water</div>
+        </div>
+        <div class="gsap-kpi glass-panel rounded-xl p-4">
+          <div class="text-xs text-[#98a29d]">Expedition Campaign</div>
+          <div class="text-2xl font-black text-[#d96b27] mt-1"><span class="counter" data-target="7">7</span> Archetypes</div>
+          <div class="text-xs text-[#98a29d]">5 Explorer Ranks · Offline Save</div>
+        </div>
+        <div class="gsap-kpi glass-panel rounded-xl p-4">
+          <div class="text-xs text-[#98a29d]">Mobile Target</div>
+          <div class="text-2xl font-black text-[#f4f5f2] mt-1"><span class="counter" data-target="60">60</span> FPS</div>
+          <div class="text-xs text-[#98a29d]">Adaptive Dynamic Resolution</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- THE HIGHLANDS 6 ZONES (GSAP SCROLLTRIGGER STAGGER) -->
+  <section id="highlands" class="max-w-6xl mx-auto px-4 sm:px-6 py-20 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <div class="text-xs font-bold tracking-widest text-[#d96b27]">INTERCONNECTED WESTERN GHATS REGION</div>
+        <h2 class="text-3xl sm:text-4xl font-black mt-1">THE HIGHLANDS</h2>
+      </div>
+      <p class="text-sm text-[#98a29d] max-w-md">
+        One cohesive terrain uniting lush valleys, monsoon mud basins, granite ledges, river fords, high-altitude switchbacks, and hidden scenic overlooks.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="zones-grid"></div>
+  </section>
+
+  <!-- INTERACTIVE GARAGE & UPGRADES PREVIEW (GSAP TWEEN TRANSITIONS) -->
+  <section id="vehicles" class="bg-[#1b2023] border-y border-[#d9c7a3]/10 py-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-xs font-bold tracking-widest text-[#d9c7a3]">ORIGINAL FICTIONAL 4x4 LINEUP</div>
+          <h2 class="text-3xl sm:text-4xl font-black mt-1">GARAGE &amp; UPGRADE TUNING</h2>
+        </div>
+        <div class="flex flex-wrap gap-2" id="vehicle-tabs"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-6 glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-5">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <span id="veh-role" class="text-xs font-bold tracking-wider uppercase text-[#d96b27]">Beginner 4x4</span>
+              <h3 id="veh-name" class="text-2xl sm:text-3xl font-black mt-1">Trail Scout 4x4</h3>
+            </div>
+            <span id="veh-mass" class="px-3 py-1 rounded-lg text-xs font-mono bg-[#14181a] border border-[#d9c7a3]/20 text-[#d9c7a3]">1850 kg</span>
+          </div>
+          <p id="veh-desc" class="text-sm text-[#98a29d]"></p>
+
+          <!-- Paint Finish Swatches -->
+          <div class="space-y-2">
+            <div class="text-xs font-semibold text-[#d9c7a3]">Exterior Paint Finish Preview</div>
+            <div class="flex flex-wrap gap-2" id="paint-swatches"></div>
+          </div>
+
+          <div class="rounded-xl p-4 bg-[#14181a] border border-[#d9c7a3]/15 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-[#98a29d]">Active Paint Coating</div>
+              <div id="active-paint-name" class="text-sm font-bold text-[#f4f5f2]">Forest Green</div>
+            </div>
+            <div id="paint-preview-chip" class="w-24 h-8 rounded-lg border border-white/20" style="background:#3b5241;"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 glass-panel rounded-2xl p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold tracking-wider text-[#d9c7a3]">PHYSICS PERFORMANCE RATINGS</span>
+            <label class="text-xs text-[#98a29d] flex items-center gap-2">
+              Upgrade Tier Lv <span id="upgrade-tier-val" class="font-mono font-bold text-[#f4f5f2]">0</span>
+              <input id="upgrade-tier-slider" type="range" min="0" max="5" value="0" class="accent-[#d96b27]" />
+            </label>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs mb-1"><span>Engine Power</span><span id="stat-power-txt" class="font-mono text-[#d9c7a3]">0%</span></div>
+              <div class="h-2.5 rounded-full bg-[#14181a] overflow-hidden"><div id="stat-power" class="stat-fill h-full bg-[#d96b27]" style="width:50%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1"><span>Low-End Climbing Torque</span><span id="stat-torque-txt" class="font-mono text-[#d9c7a3]">0%</span></div>
+              <div class="h-2.5 rounded-full bg-[#14181a] overflow-hidden"><div id="stat-torque" class="stat-fill h-full bg-[#d9c7a3]" style="width:50%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1"><span>Off-Road Suspension</span><span id="stat-susp-txt" class="font-mono text-[#d9c7a3]">0%</span></div>
+              <div class="h-2.5 rounded-full bg-[#14181a] overflow-hidden"><div id="stat-susp" class="stat-fill h-full bg-[#3b5241]" style="width:50%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1"><span>All-Terrain Traction</span><span id="stat-grip-txt" class="font-mono text-[#d9c7a3]">0%</span></div>
+              <div class="h-2.5 rounded-full bg-[#14181a] overflow-hidden"><div id="stat-grip" class="stat-fill h-full bg-[#d9c7a3]" style="width:50%"></div></div>
+            </div>
+          </div>
+          <div class="text-xs text-[#98a29d] pt-1">
+            Every Garage upgrade scales live C# <code class="text-[#d9c7a3]">VehicleEngine</code>, <code class="text-[#d9c7a3]">VehicleWheel</code>, and <code class="text-[#d9c7a3]">Rigidbody</code> physics without mutating shared assets.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HIGGSFIELD AI FREE-TIER VIDEO & VFX PROMPT STUDIO -->
+  <section id="higgsfield" class="max-w-6xl mx-auto px-4 sm:px-6 py-20 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <div class="text-xs font-bold tracking-widest text-[#d96b27]">CINEMATIC AI VIDEO &amp; VFX PIPELINE</div>
+        <h2 class="text-3xl sm:text-4xl font-black mt-1">HIGGSFIELD AI FREE PROMPT PACK</h2>
+      </div>
+      <a href="https://higgsfield.ai/ai-video" target="_blank" rel="noopener noreferrer"
+         class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-[#3b5241] text-[#f4f5f2] hover:brightness-110 transition">
+        Open Higgsfield AI Free Generator &rarr;
+      </a>
+    </div>
+
+    <div class="glass-panel rounded-xl p-4 border-l-4 border-[#d96b27] text-xs text-[#d9c7a3]">
+      <strong>Workflow:</strong> Copy any prompt below into Higgsfield AI → export <strong>720p 30 FPS H.264 .mp4 (&lt;= 15 MB)</strong> → drop into
+      <code class="text-white">Assets/StreamingAssets/Video/</code> for automatic Unity <code class="text-white">CinematicVideoController</code> playback, or test it right here using <em>"Test Local Higgsfield .MP4"</em> above.
+      <span class="text-[#98a29d]">Note: Verify commercial license/watermark status on free-tier exports before store submission.</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="prompts-grid"></div>
+  </section>
+
+  <!-- UNITY 6 TECHNICAL ARCHITECTURE FOOTER -->
+  <section id="tech" class="border-t border-[#d9c7a3]/10 py-14">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-[#98a29d]">
+      <div>
+        <div class="font-bold text-[#f4f5f2] text-sm">OFFROAD: EXPEDITION · Unity 6.3 LTS Mobile Architecture</div>
+        <div class="mt-1">Offline-first atomic JSON saves · GSAP-style C# UITweenAnimator · Native Unity VideoPlayer · Adaptive Dynamic Resolution</div>
+      </div>
+      <div class="font-mono text-[#d9c7a3]">Phases 1–7 Complete · Android IL2CPP ARM64 &amp; iOS Metal</div>
+    </div>
+  </section>
+
+  <script>
+    // 1. DATA
+    const ZONES = [
+      { id: "01", name: "Green Valley", rank: "Rank 1", surface: "Laterite Dirt & Asphalt", desc: "Basecamp staging outpost, gentle rolling hills, and beginner trail handling." },
+      { id: "02", name: "Muddy Forest", rank: "Rank 1–2", surface: "Deep Mud & Wet Clay", desc: "Shola rainforest basin with viscous mud ruts and wheelspin traction loss." },
+      { id: "03", name: "Rocky Pass", rank: "Rank 2–3", surface: "Granite Escarpment", desc: "Stepped boulders and steep side-hill camber testing suspension articulation." },
+      { id: "04", name: "River Crossing", rank: "Rank 3", surface: "Riverbed Water & Sand", desc: "Shallow highland ford with hydrodynamic drag, cross-current, and bow-wake splashes." },
+      { id: "05", name: "Mountain Summit", rank: "Rank 4–5", surface: "Loose Gravel Switchbacks", desc: "30m graded switchback ascent to the misty ridge overlook beacon." },
+      { id: "06", name: "Hidden Trails", rank: "All Ranks", surface: "Overgrown Ridge Track", desc: "Unmapped northwest waterfall viewpoints and hidden supply crate discoveries." }
+    ];
+
+    const VEHICLES = [
+      { id: "trail_scout", name: "Trail Scout 4x4", role: "Beginner Balanced 4x4", mass: 1850, powerKw: 138, torqueNm: 345, suspM: 0.28, spring: 34000, grip: 1.21, desc: "Forgiving 4WD chassis with predictable traction and balanced low-speed steering for mastering Green Valley and Muddy Forest." },
+      { id: "mountain_pro", name: "Mountain Pro Expedition", role: "All-Round Climber", mass: 2180, powerKw: 175, torqueNm: 460, suspM: 0.34, spring: 39500, grip: 1.265, desc: "Taller off-road travel, stronger mid-range torque, and tighter limited-slip differential built for Rocky Pass and river fords." },
+      { id: "rock_hauler", name: "Rock Hauler HD", role: "Heavy-Duty Diesel Crawler", mass: 3150, powerKw: 210, torqueNm: 690, suspM: 0.36, spring: 56000, grip: 1.185, desc: "Massive 690 Nm diesel torque and locked differentials for steep granite ledges and stranded-rig recovery challenges." }
+    ];
+
+    const PAINTS = [
+      { name: "Forest Green", hex: "#3b5241" },
+      { name: "Monsoon Slate", hex: "#38454f" },
+      { name: "Western Laterite", hex: "#94452e" },
+      { name: "Warm Sand", hex: "#c2ad85" },
+      { name: "Highland Ochre", hex: "#bd8530" },
+      { name: "Summit White", hex: "#dee0db" }
+    ];
+
+    const PROMPTS = [
+      { file: "MainMenu_HighlandsLoop.mp4", tag: "Menu Background Loop · 16:9", prompt: "Cinematic aerial wide shot of misty emerald mountains inspired by the Western Ghats of India at golden dawn, winding red laterite dirt trail cutting through lush shola rainforest canopy, distant silver waterfall cascading down dark basalt cliffs, a rugged original matte forest-green 4x4 expedition utility truck parked at a wooden trailhead basecamp with warm amber headlights glowing softly in morning mist, photorealistic natural lighting, subtle camera drift, seamless atmospheric loop, no text, no logos." },
+      { file: "Intro_MuddyForest.mp4", tag: "Mud VFX Tracking · 16:9", prompt: "Low-angle cinematic tracking shot of an original rugged off-road 4x4 truck crawling slowly through a deep wet laterite mud trail inside a dense misty tropical mountain forest, heavy mud-terrain tires kicking thick mud spray and droplets in slow motion, dappled overcast monsoon light filtering through tall rainforest trees, realistic suspension compression, no brand badges, no text." },
+      { file: "Intro_RiverCrossing.mp4", tag: "Water Splash VFX · 16:9", prompt: "Dramatic cinematic wide tracking shot of an original heavy-duty expedition 4x4 utility vehicle fording a shallow rocky mountain river in the Western Ghats during light monsoon rain, clear water bow wave and spray splashing cleanly around tall knobby tires, wooden log bridge and moss-covered granite boulders behind, photorealistic lighting, no logos, no text." },
+      { file: "Intro_MountainSummit.mp4", tag: "Summit Crane Reveal · 16:9", prompt: "Sweeping crane reveal rising behind an original expedition 4x4 off-road truck climbing narrow rocky gravel switchbacks along an exposed mountain ridge above rolling clouds at golden hour, warm sandstone dust trail, deep forest valleys below, dramatic volumetric sunlight shafts, calm adventure atmosphere, no logos, no text." }
+    ];
+
+    // 2. RENDER ZONES, VEHICLES, PAINTS, PROMPTS
+    const zonesGrid = document.getElementById("zones-grid");
+    ZONES.forEach(z => {
+      const card = document.createElement("div");
+      card.className = "gsap-zone glass-panel rounded-xl p-5 space-y-2 hover:border-[#d96b27]/50 transition";
+      card.innerHTML = `
+        <div class="flex items-center justify-between text-xs font-mono">
+          <span class="text-[#d96b27] font-bold">ZONE ${z.id}</span>
+          <span class="text-[#d9c7a3]">${z.rank}</span>
+        </div>
+        <h3 class="text-lg font-bold text-[#f4f5f2]">${z.name}</h3>
+        <div class="text-xs font-semibold text-[#3b5241] bg-[#d9c7a3]/90 inline-block px-2 py-0.5 rounded">${z.surface}</div>
+        <p class="text-xs text-[#98a29d] leading-relaxed pt-1">${z.desc}</p>`;
+      zonesGrid.appendChild(card);
+    });
+
+    let activeVeh = VEHICLES[0];
+    let upgradeTier = 0;
+
+    const vehTabs = document.getElementById("vehicle-tabs");
+    VEHICLES.forEach((v, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "veh-tab px-4 py-2 rounded-lg text-xs font-bold border transition cursor-pointer " +
+        (idx === 0 ? "bg-[#d96b27] text-[#14181a] border-[#d96b27]" : "bg-[#14181a] text-[#d9c7a3] border-[#d9c7a3]/20");
+      btn.textContent = v.name;
+      btn.addEventListener("click", () => {
+        activeVeh = v;
+        document.querySelectorAll(".veh-tab").forEach(b => {
+          const isMe = b === btn;
+          b.className = "veh-tab px-4 py-2 rounded-lg text-xs font-bold border transition cursor-pointer " +
+            (isMe ? "bg-[#d96b27] text-[#14181a] border-[#d96b27]" : "bg-[#14181a] text-[#d9c7a3] border-[#d9c7a3]/20");
+        });
+        refreshVehicleView();
+      });
+      vehTabs.appendChild(btn);
+    });
+
+    const paintSwatches = document.getElementById("paint-swatches");
+    PAINTS.forEach(p => {
+      const btn = document.createElement("button");
+      btn.className = "w-9 h-9 rounded-lg border-2 border-white/25 hover:scale-110 transition cursor-pointer";
+      btn.style.backgroundColor = p.hex;
+      btn.title = p.name;
+      btn.addEventListener("click", () => {
+        document.getElementById("active-paint-name").textContent = p.name;
+        document.getElementById("paint-preview-chip").style.backgroundColor = p.hex;
+        if (window.gsap) gsap.fromTo("#paint-preview-chip", { scale: 0.88 }, { scale: 1, duration: 0.35, ease: "back.out(1.7)" });
+      });
+      paintSwatches.appendChild(btn);
+    });
+
+    function refreshVehicleView() {
+      document.getElementById("veh-role").textContent = activeVeh.role;
+      document.getElementById("veh-name").textContent = activeVeh.name;
+      document.getElementById("veh-desc").textContent = activeVeh.desc;
+      const mass = Math.round(activeVeh.mass * (1 - upgradeTier * 0.015));
+      document.getElementById("veh-mass").textContent = `${mass} kg`;
+
+      const pPct = Math.min(100, Math.round(((activeVeh.powerKw * (1 + upgradeTier * 0.055)) / 280) * 100));
+      const tPct = Math.min(100, Math.round(((activeVeh.torqueNm * (1 + upgradeTier * 0.06)) / 900) * 100));
+      const sPct = Math.min(100, Math.round((((activeVeh.suspM / 0.42) * 0.55) + (((activeVeh.spring * (1 + upgradeTier * 0.05)) / 70000) * 0.45)) * 100));
+      const gPct = Math.min(100, Math.round(((activeVeh.grip * (1 + upgradeTier * 0.045)) / 1.75) * 100));
+
+      document.getElementById("stat-power").style.width = `${pPct}%`;
+      document.getElementById("stat-torque").style.width = `${tPct}%`;
+      document.getElementById("stat-susp").style.width = `${sPct}%`;
+      document.getElementById("stat-grip").style.width = `${gPct}%`;
+      document.getElementById("stat-power-txt").textContent = `${pPct}%`;
+      document.getElementById("stat-torque-txt").textContent = `${tPct}%`;
+      document.getElementById("stat-susp-txt").textContent = `${sPct}%`;
+      document.getElementById("stat-grip-txt").textContent = `${gPct}%`;
+    }
+
+    document.getElementById("upgrade-tier-slider").addEventListener("input", e => {
+      upgradeTier = Number(e.target.value);
+      document.getElementById("upgrade-tier-val").textContent = String(upgradeTier);
+      refreshVehicleView();
+    });
+    refreshVehicleView();
+
+    const promptsGrid = document.getElementById("prompts-grid");
+    PROMPTS.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "gsap-prompt glass-panel rounded-xl p-5 flex flex-col justify-between gap-3";
+      card.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <code class="text-xs font-bold text-[#d9c7a3]">${item.file}</code>
+            <span class="text-[11px] px-2 py-0.5 rounded bg-[#14181a] text-[#98a29d]">${item.tag}</span>
+          </div>
+          <p class="text-xs text-[#f4f5f2]/85 leading-relaxed">${item.prompt}</p>
+        </div>
+        <button class="copy-prompt-btn self-start px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1f2528] border border-[#d9c7a3]/25 text-[#d9c7a3] hover:bg-[#3b5241] hover:text-white transition cursor-pointer">
+          Copy Prompt
+        </button>`;
+      card.querySelector(".copy-prompt-btn").addEventListener("click", async e => {
+        const btn = e.currentTarget;
+        try { await navigator.clipboard.writeText(item.prompt); btn.textContent = "Copied!"; }
+        catch { btn.textContent = "Select & Copy Above"; }
+        setTimeout(() => { btn.textContent = "Copy Prompt"; }, 1800);
+      });
+      promptsGrid.appendChild(card);
+    });
+
+    // 3. HIGGSFIELD VIDEO SLOT HANDLER + LOCAL MP4 PREVIEWER
+    const heroVideo = document.getElementById("hero-higgsfield-video");
+    const slotBadge = document.getElementById("video-slot-badge");
+    heroVideo.addEventListener("canplay", () => {
+      heroVideo.style.opacity = "1";
+      slotBadge.textContent = "Playing Higgsfield AI Video Loop";
+    });
+    document.getElementById("local-mp4-input").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      heroVideo.src = URL.createObjectURL(file);
+      heroVideo.play().catch(() => {});
+      heroVideo.style.opacity = "1";
+      slotBadge.textContent = `Live Preview: ${file.name}`;
+    });
+
+    // 4. PROCEDURAL WESTERN GHATS FALLBACK CANVAS
+    const canvas = document.getElementById("hero-fallback-canvas");
+    const ctx = canvas.getContext("2d");
+    let animT = 0;
+    function resizeBg() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener("resize", resizeBg);
+    resizeBg();
+    function renderMountains() {
+      animT += 0.004;
+      const w = canvas.width, h = canvas.height;
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, "#1c272c");
+      sky.addColorStop(0.55, "#2f4038");
+      sky.addColorStop(1, "#14181a");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Sun mist glow
+      const glow = ctx.createRadialGradient(w * 0.72, h * 0.34, 10, w * 0.72, h * 0.34, w * 0.42);
+      glow.addColorStop(0, "rgba(217, 199, 163, 0.28)");
+      glow.addColorStop(1, "rgba(217, 199, 163, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      const layers = [
+        { y: 0.56, amp: 52, freq: 0.0028, speed: 0.4, color: "#25342c" },
+        { y: 0.68, amp: 40, freq: 0.0042, speed: 0.7, color: "#1d2924" },
+        { y: 0.80, amp: 28, freq: 0.0055, speed: 1.1, color: "#141b19" }
+      ];
+      layers.forEach(l => {
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 24) {
+          const y = h * l.y + Math.sin(x * l.freq + animT * l.speed) * l.amp + Math.cos(x * l.freq * 1.9 - animT * 0.5) * (l.amp * 0.35);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fillStyle = l.color;
+        ctx.fill();
+      });
+      requestAnimationFrame(renderMountains);
+    }
+    renderMountains();
+
+    // 5. GSAP 3.15 TIMELINE & SCROLLTRIGGER CHOREOGRAPHY
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!window.gsap) return;
+      if (window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
+
+      gsap.from(".gsap-hero", {
+        y: 34,
+        opacity: 0,
+        duration: 0.85,
+        stagger: 0.11,
+        ease: "expo.out"
+      });
+
+      gsap.from(".gsap-kpi", {
+        y: 26,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.08,
+        delay: 0.35,
+        ease: "power3.out"
+      });
+
+      gsap.from(".gsap-zone", {
+        y: 36,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.08,
+        ease: "power3.out",
+        scrollTrigger: { trigger: "#zones-grid", start: "top 82%" }
+      });
+
+      gsap.from(".gsap-prompt", {
+        y: 28,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.09,
+        ease: "power2.out",
+        scrollTrigger: { trigger: "#prompts-grid", start: "top 84%" }
+      });
+    });
+  </script>
+</body>
+</html>
