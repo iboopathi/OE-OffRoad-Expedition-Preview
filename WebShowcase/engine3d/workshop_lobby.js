@@ -2,7 +2,7 @@
 // & Interactive 3D Concrete Automotive Workshop Bay with Real 3D Part Inspection Cameras.
 
 import * as THREE from 'three';
-import { baseTerrainHeight, trailCenterX } from './terrain.js?v=20261230f';
+import { baseTerrainHeight, trailCenterX } from './terrain.js?v=20261231a';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
 export const WORKSHOP_ORIGIN = new THREE.Vector3(-180, 0, 0);

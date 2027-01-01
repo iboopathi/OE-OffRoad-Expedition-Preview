@@ -2,7 +2,7 @@
 // 6-DOF 4-Wheel Independent Suspension Physics, Deep User Customizer, Live RTT Mirrors, Rain Wipers & VFX.
 
 import * as THREE from 'three';
-import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261230f';
+import { sampleTerrain, sampleTerrainNormal, SURFACE_PHYSICS, WATER_LEVEL, trailCenterX, trailTangent } from './terrain.js?v=20261231a';
 
 const TEX_BASE = '../Assets/_Project/Art/Textures/';
 const VEH_BASE = '../Assets/_Project/Art/Vehicles/';
@@ -174,10 +174,17 @@ export class OffroadVehicle3D {
     this.wheelSpin = 0;
     this.rpm = 820;
     this.gear = 1;
+    this._prevGear = 1;
     this.speedMps = 0;
     this.reverseHoldTimer = 0;
     this.onCollision = null;
+    this.onFloodWarning = null;
+    this.onGearShift = null;
     this.fuel = 1.0;
+    this.hullIntegrity = 1.0;
+    this.engineHealth = 1.0;
+    this.floodTimer = 0;
+    this._floodWarnCooldown = 0;
     this.engineTemp = 0.38;
     this.mudAmount = 0.12;
     this.wetness = 0.10;
@@ -662,6 +669,7 @@ export class OffroadVehicle3D {
 
     this._setupHeadlights();
     this._setupNumberPlates();
+    this._setupDriverCockpitDetails();
     this.applyUpgrades();
     this._syncVisualTransform(0.016, false, false);
   }
@@ -734,6 +742,96 @@ export class OffroadVehicle3D {
     ctx.textBaseline = 'middle';
     ctx.fillText(clean, 144, 34, 206);
     this.plateTex.needsUpdate = true;
+  }
+
+  _setupDriverCockpitDetails() {
+    if (this.driverHandsGroup && this.driverHandsGroup.parent) {
+      this.driverHandsGroup.parent.remove(this.driverHandsGroup);
+    }
+    if (this.gearLeverGroup && this.gearLeverGroup.parent) {
+      this.gearLeverGroup.parent.remove(this.gearLeverGroup);
+    }
+
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x24201c, roughness: 0.72, metalness: 0.10 });
+    const knuckleMat = new THREE.MeshStandardMaterial({ color: 0x4a433b, roughness: 0.48, metalness: 0.22 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x9c6e4e, roughness: 0.76, metalness: 0.02 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3b4e34, roughness: 0.90, metalness: 0.02 });
+    const knobMat = new THREE.MeshStandardMaterial({ color: 0x181c1e, roughness: 0.34, metalness: 0.48 });
+
+    // 1. Sculpted 3D Gloved Expedition Driver Hands aligned to the ACTUAL 0.214m outer rim of SteeringWheel!
+    const sw = this.nodes['SteeringWheel'];
+    if (sw) {
+      const hands = new THREE.Group();
+      hands.name = 'DriverHands3D';
+      for (const side of [-1, 1]) {
+        const h = new THREE.Group();
+        // Measured GLB SteeringWheel outer rim radius: 0.214m (min -0.233, max +0.233)
+        h.position.set(side * 0.210, 0.012, 0.002);
+        // Slightly tilt hand to hug the rim curve naturally at 9-and-3
+        h.rotation.z = side * 0.08;
+
+        // Rounded gloved palm & back-of-hand wrapping outer face of rim
+        const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.036, 6, 10), gloveMat);
+        palm.scale.set(0.88, 1.0, 1.15);
+        palm.position.set(side * 0.010, 0.0, -0.010);
+        // Carbon/leather knuckle guard ridge across back of glove
+        const knuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.038, 5, 8), knuckleMat);
+        knuck.position.set(side * 0.028, 0.006, -0.008);
+        // Curled fingers gripping forward around the wheel rim (+Z)
+        for (let fi = 0; fi < 4; fi++) {
+          const fy = -0.022 + fi * 0.015;
+          const fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.024, 4, 8), gloveMat);
+          fg.rotation.x = Math.PI * 0.48;
+          fg.position.set(-side * 0.006, fy, 0.022);
+          h.add(fg);
+        }
+        // Thumb resting naturally along inner rim face
+        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.026, 4, 8), gloveMat);
+        thumb.rotation.z = side * 0.65;
+        thumb.position.set(-side * 0.014, 0.028, -0.012);
+        // Subtle warm wrist band peeking between glove & sleeve
+        const wristBand = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), skinMat);
+        wristBand.scale.set(0.95, 1.0, 1.25);
+        wristBand.position.set(side * 0.026, -0.034, -0.026);
+        // Rounded olive jacket cuff sloping DOWNWARD & OUTWARD toward driver's elbow (never straight at camera!)
+        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.027, 0.14, 6, 10), sleeveMat);
+        sleeve.rotation.order = 'XYZ';
+        sleeve.rotation.set(0.68, -side * 0.30, -side * 0.56);
+        sleeve.position.set(side * 0.072, -0.088, -0.078);
+
+        h.add(palm, knuck, thumb, wristBand, sleeve);
+        hands.add(h);
+      }
+      sw.add(hands);
+      this.driverHandsGroup = hands;
+    }
+
+    // 2. Animated 3D Center-Console Gear Lever mounted cleanly below the dash line to the right of the gauges!
+    const bodyRoot = this.nodes['Chassis_Body_Group'] || this.model;
+    const refDashY = sw ? (sw.position.y - 0.04) : ((this.spec.cockpitY || 1.50) - 0.36);
+    const gGrp = new THREE.Group();
+    gGrp.name = 'CockpitGearLever3D';
+    gGrp.position.set(-0.22, refDashY - 0.23, 0.24);
+
+    const boot = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.068, 12), gloveMat);
+    boot.position.y = 0.030;
+    gGrp.add(boot);
+
+    this.gearLeverPivot = new THREE.Group();
+    this.gearLeverPivot.position.y = 0.036;
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.155, 10), this.skidAluminumMat || knobMat);
+    stalk.position.y = 0.078;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 12), knobMat);
+    knob.scale.set(1.0, 1.15, 1.0);
+    knob.position.y = 0.162;
+    const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.007, 12), this.accentMat || knobMat);
+    capRing.position.y = 0.186;
+    this.gearLeverPivot.add(stalk, knob, capRing);
+    gGrp.add(this.gearLeverPivot);
+
+    bodyRoot.add(gGrp);
+    this.gearLeverGroup = gGrp;
+    this._gearLeverPitch = 0;
   }
 
   _setupHeadlights() {
@@ -809,6 +907,15 @@ export class OffroadVehicle3D {
         ctx.arc(32 + Math.cos(ang) * dist, 32 + Math.sin(ang) * dist, 1.2 + rnd() * 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (mode === 'spark') {
+      // Bright metallic collision spark flare
+      const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 24);
+      g.addColorStop(0.0, 'rgba(255, 252, 220, 1.0)');
+      g.addColorStop(0.35, 'rgba(255, 178, 52, 0.92)');
+      g.addColorStop(0.75, 'rgba(255, 88, 12, 0.42)');
+      g.addColorStop(1.0, 'rgba(220, 40, 0, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
     } else {
       // Soft grounded Sahyadri earth dust puff (compact falloff -> 70% less overdraw!)
       const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 28);
@@ -827,6 +934,7 @@ export class OffroadVehicle3D {
     this.dustTex = this._makeOrganicParticleTex('dust');
     this.mudTex = this._makeOrganicParticleTex('mud');
     this.waterTex = this._makeOrganicParticleTex('water');
+    this.sparkTex = this._makeOrganicParticleTex('spark');
 
     for (let i = 0; i < this.maxParticles; i++) {
       const mat = new THREE.SpriteMaterial({
@@ -883,6 +991,18 @@ export class OffroadVehicle3D {
       p.gravity = 21.0;
       p.grow = 0.15;
       p.maxAlpha = 0.85;
+    } else if (kind === 'spark') {
+      mat.map = this.sparkTex;
+      mat.color.setHex(0xffffff);
+      p.gravity = 14.0;
+      p.grow = -0.35;
+      p.maxAlpha = 0.96;
+    } else if (kind === 'steam') {
+      mat.map = this.dustTex;
+      mat.color.setHex(0xeef4f6);
+      p.gravity = -2.2;
+      p.grow = 1.9;
+      p.maxAlpha = 0.42;
     } else if (kind === 'exhaust') {
       mat.map = this.dustTex;
       mat.color.setHex(this.boostActive ? 0x3b3834 : 0x767876);
@@ -900,6 +1020,31 @@ export class OffroadVehicle3D {
     p.sprite.position.copy(pos);
     p.sprite.scale.set(size, size, 1);
     p.sprite.visible = true;
+  }
+
+  applyDamage(amount, hitPoint = null) {
+    if (amount <= 0) return;
+    // Never hard-locks the rig: retains >= 12% limp integrity so player can always finish or repair!
+    this.hullIntegrity = Math.max(0.12, this.hullIntegrity - amount);
+    if (hitPoint) {
+      const nSparks = Math.min(10, Math.max(5, Math.round(amount * 55)));
+      for (let i = 0; i < nSparks; i++) {
+        const sv = new THREE.Vector3(
+          (Math.random() - 0.5) * 6.0,
+          1.4 + Math.random() * 3.6,
+          (Math.random() - 0.5) * 6.0
+        );
+        this.emitParticle(hitPoint, sv, 'spark', 0.16 + Math.random() * 0.12, 0.26 + Math.random() * 0.22);
+      }
+    }
+  }
+
+  repairAll() {
+    this.hullIntegrity = 1.0;
+    this.engineHealth = 1.0;
+    this.floodTimer = 0;
+    this.engineTemp = 0.36;
+    this.fuel = Math.max(this.fuel, 0.55);
   }
 
   applyUpgrades() {
@@ -1196,6 +1341,10 @@ export class OffroadVehicle3D {
           if (estRpm > 4600 && this.gear < maxGear) this.gear++;
           if (estRpm < 1650 && this.gear > 1) this.gear--;
         }
+        if (this.gear !== this._prevGear) {
+          this._prevGear = this.gear;
+          if (this.onGearShift) this.onGearShift(this.gear);
+        }
 
         const activeRatio = (this.gear < 0 ? 3.85 : gearRatios[this.gear - 1]) * rangeMult;
         const wantsBoost = !!input.boost && input.throttle > 0.15 && this.fuel > 0.01 && !this.boostOverheated;
@@ -1220,6 +1369,7 @@ export class OffroadVehicle3D {
         const torqueCurve = 0.74 + 0.26 * Math.sin(rpmNorm * Math.PI * 0.85);
         const boostSpdMult = this.boostActive ? 1.18 : 1.0;
         const boostTrqMult = this.boostActive ? 1.28 : 1.0;
+        const dmgMult = 0.72 + 0.28 * Math.min(this.hullIntegrity, this.engineHealth);
         const topSpeed = (this.lowRange4L ? 9.0 : this.maxSpeed * et.speedMult * boostSpdMult) * (this.airedDown18Psi ? 0.88 : 1.0);
         const gov = fwdSpeed > topSpeed ? Math.max(0, 1 - (fwdSpeed - topSpeed) * 0.45) : 1.0;
         const fuelMult = this.fuel > 0.005 ? 1.0 : 0.35;
@@ -1234,7 +1384,7 @@ export class OffroadVehicle3D {
             // Braking cleanly out of reverse before accelerating forward
             driveForce = this.mass * 11.5 * input.throttle;
           } else {
-            driveForce = (this.baseTorque * et.torqueMult * boostTrqMult * activeRatio * 3.7 * torqueCurve * gov * fuelMult * input.throttle) / this.wheelRadius;
+            driveForce = (this.baseTorque * et.torqueMult * boostTrqMult * dmgMult * activeRatio * 3.7 * torqueCurve * gov * fuelMult * input.throttle) / this.wheelRadius;
             this.fuel = Math.max(0, this.fuel - sdt * (0.00048 + input.throttle * 0.00085 * (this.boostActive ? 1.45 : 1.0)));
           }
         } else if (input.brake > 0.01) {
@@ -1365,6 +1515,8 @@ export class OffroadVehicle3D {
                 this.vel.z *= 0.85;
                 if (impact > 1.8) {
                   this.pitchRate += (pi === 0 ? 0.55 : -0.55) * Math.min(2.0, impact * 0.28);
+                  const hitPos = new THREE.Vector3(pr.x - nx * 0.65, this.pos.y + 0.68, pr.z - nz * 0.65);
+                  this.applyDamage(Math.min(0.18, (impact - 1.4) * 0.035), hitPos);
                   if (this.onCollision) this.onCollision(impact, col.kind);
                 }
               }
@@ -1392,8 +1544,21 @@ export class OffroadVehicle3D {
       this.stuckTimer = Math.max(0, this.stuckTimer - dt * 2.5);
     }
 
+    // Deep River Engine Flooding Protection (Installing A-Pillar Snorkel prevents water ingestion!)
+    this._floodWarnCooldown = Math.max(0, this._floodWarnCooldown - dt);
+    if (this.submergedDepth > 0.48 && !this.upgrades.snorkel) {
+      this.floodTimer += dt;
+      this.engineHealth = Math.max(0.25, this.engineHealth - dt * 0.075);
+      if (this._floodWarnCooldown <= 0) {
+        this._floodWarnCooldown = 4.0;
+        if (this.onFloodWarning) this.onFloodWarning();
+      }
+    } else {
+      this.floodTimer = Math.max(0, this.floodTimer - dt * 1.5);
+    }
+
     // Engine thermal gauge & persistent tire tracks + physics-driven 3D particles!
-    const targetTemp = 0.36 + (this.rpm / 5600) * 0.38 + (this.lowRange4L ? 0.08 : 0) + (this.boostActive ? 0.14 : 0);
+    const targetTemp = 0.36 + (this.rpm / 5600) * 0.38 + (this.lowRange4L ? 0.08 : 0) + (this.boostActive ? 0.14 : 0) + (1 - this.hullIntegrity) * 0.18;
     this.engineTemp += (targetTemp - this.engineTemp) * Math.min(1, dt * 0.5);
     this._updateTracksAndParticles(dt, input);
     this._updateWindshieldRainMask(dt, rainIntensity);
@@ -1406,6 +1571,14 @@ export class OffroadVehicle3D {
     const q = new THREE.Quaternion().setFromEuler(euler);
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+
+    // Rising White Engine Steam Plumes from bonnet when damaged or flooding in deep water!
+    const isSteaming = (this.hullIntegrity < 0.55) || (this.engineHealth < 0.65) || (this.submergedDepth > 0.48 && !this.upgrades.snorkel);
+    if (isSteaming && Math.random() < Math.min(0.85, dt * 12)) {
+      const hoodPos = new THREE.Vector3((Math.random() - 0.5) * 0.45, (this.spec.hoodY || 1.48) - 0.06, this.axleZ + 0.15).applyQuaternion(q).add(this.pos);
+      const stVel = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.7, (Math.random() - 0.5) * 0.4);
+      this.emitParticle(hoodPos, stVel, 'steam', 0.24 + Math.random() * 0.16, 0.75);
+    }
 
     // Diesel Exhaust Plumes emitted from the real tailpipe proportional to throttle & Turbo Boost!
     const exChance = (input.throttle > 0.15 ? (this.boostActive ? 18 : 7) : 0) * dt;
@@ -1567,6 +1740,15 @@ export class OffroadVehicle3D {
       this.nodes['SteeringWheel'].rotation.order = 'XYZ';
       this.nodes['SteeringWheel'].rotation.x = 0.36;
       this.nodes['SteeringWheel'].rotation.z = -this.steerAngle * 3.1;
+    }
+
+    if (this.gearLeverPivot) {
+      const targetPitch = this.gear < 0 ? 0.30 : (this.gear % 2 === 1 ? -0.22 : 0.16);
+      const targetRoll = this.gear < 0 ? -0.14 : (this.lowRange4L ? 0.16 : ((this.gear - 3) * 0.05));
+      const lerpAlpha = Math.min(1, Math.max(0.18, (dt || 0.016) * 12));
+      this._gearLeverPitch = (this._gearLeverPitch || 0) + (targetPitch - (this._gearLeverPitch || 0)) * lerpAlpha;
+      this.gearLeverPivot.rotation.x = this._gearLeverPitch;
+      this.gearLeverPivot.rotation.z += (targetRoll - this.gearLeverPivot.rotation.z) * lerpAlpha;
     }
 
     const kmh = Math.abs(this.speedMps) * 3.6;

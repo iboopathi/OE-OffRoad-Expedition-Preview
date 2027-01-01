@@ -91,7 +91,7 @@
 
   /* Smart Contextual Off-Road Driving Tip (floats quietly above bottom gauge only when needed) */
   #hud-smart-tip {
-    position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 22;
+    position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); z-index: 22;
     padding: 4px 12px; border-radius: 14px; pointer-events: none;
     background: rgba(16, 22, 24, 0.90); border: 1px solid rgba(242, 169, 46, 0.72);
     color: #ffe2a6; font-size: 9.5px; font-weight: 800; letter-spacing: 1.1px;
@@ -297,6 +297,42 @@
   }
   .ws-spec-k { font-size: 8px; letter-spacing: 1px; color: var(--muted); }
   .ws-spec-v { font-size: 11px; font-weight: 800; color: var(--sand); margin-top: 1px; }
+  .ws-stat-bars {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 10px; margin-top: 7px;
+    background: rgba(12, 16, 18, 0.72); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 9px;
+  }
+  .ws-stat-item { display: flex; flex-direction: column; gap: 3px; }
+  .ws-stat-hd { display: flex; justify-content: space-between; font-size: 8.5px; font-weight: 800; letter-spacing: 0.9px; color: var(--muted); }
+  .ws-stat-hd span:last-child { color: var(--sand); font-variant-numeric: tabular-nums; }
+  .ws-stat-track { height: 4px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+  .ws-stat-fill { height: 100%; background: linear-gradient(90deg, var(--forest), var(--accent)); transition: width 0.25s ease; }
+
+  /* BGMI Live Tactical Event Feed (non-blocking, auto-fades, hidden on ultra-short screens) */
+  #hud-event-feed {
+    position: fixed;
+    top: max(84px, calc(env(safe-area-inset-top) + 78px));
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 12; pointer-events: none;
+    display: flex; flex-direction: column; gap: 4px;
+    max-width: 245px;
+  }
+  .evt-line {
+    background: rgba(14, 18, 21, 0.74); border-left: 2.5px solid var(--accent);
+    border-radius: 0 6px 6px 0; padding: 3px 8px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.8px; color: var(--sand);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+    animation: evtFadeIn 0.22s ease-out;
+  }
+  .evt-line.warn { border-left-color: #e64536; color: #ffd4cc; }
+  .evt-line.good { border-left-color: #5eb878; color: #d8f8df; }
+  @keyframes evtFadeIn { 0% { opacity: 0; transform: translateX(-10px); } 100% { opacity: 1; transform: translateX(0); } }
+  @media (max-height: 460px), (max-width: 520px) {
+    #hud-event-feed { display: none; }
+  }
+  .bar-fill.hull { background: linear-gradient(90deg, #4f9e66, #8cd978); }
+  .bar-fill.hull.warn { background: linear-gradient(90deg, #d97a26, #f2b838); }
+  .bar-fill.hull.crit { background: linear-gradient(90deg, #c93026, #ff5e48); }
   .color-pick-wrap {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 3px 8px 3px 5px; border-radius: 16px;
@@ -413,7 +449,7 @@
     #hud-compass-wrap { top: 108px; left: 12px; transform: none; width: 176px; height: 24px; }
     #hud-minimap-wrap { top: 108px; right: 12px; width: 78px; height: 78px; }
     #toast-banner { top: 144px; font-size: 10px; padding: 5px 12px; }
-    #hud-smart-tip { bottom: 204px; font-size: 8.5px; }
+    #hud-smart-tip { bottom: 248px; font-size: 8.5px; }
     .hud-bottom { position: relative; align-items: flex-end; }
     .hud-center-gauge {
       position: fixed; bottom: 140px; left: 50%; transform: translateX(-50%);
@@ -806,6 +842,9 @@
       <canvas id="hud-compass" width="220" height="26"></canvas>
     </div>
 
+    <!-- BGMI Live Tactical Event Feed -->
+    <div id="hud-event-feed"></div>
+
     <!-- Live Top-Right Trail Map Radar (Tap to Toggle Zoom!) -->
     <div id="hud-minimap-wrap" class="glass-bar interactive" title="Tap to Toggle Trail Map Zoom">
       <canvas id="hud-minimap" width="144" height="144"></canvas>
@@ -859,6 +898,10 @@
           <div class="bar-row">
             <div class="bar-lbl">DIESEL</div>
             <div class="bar-track"><div class="bar-fill fuel" id="hud-fuel-fill" style="width:100%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-lbl">HULL</div>
+            <div class="bar-track"><div class="bar-fill hull" id="hud-hull-fill" style="width:100%"></div></div>
           </div>
           <div class="bar-row">
             <div class="bar-lbl">TURBO</div>
@@ -956,6 +999,7 @@
         <button class="chip-btn" data-ws-cam="suspension">SUSPENSION</button>
         <button class="chip-btn" data-ws-cam="roof">ROOF</button>
         <button class="chip-btn" data-ws-cam="interior">DRIVER SEAT</button>
+        <button class="chip-btn accent-active" id="btn-ws-spin" title="Toggle Showroom Turntable Rotation">↻ TURNTABLE</button>
       </div>
     </div>
 
@@ -972,6 +1016,7 @@
         <div class="ws-section-lbl">4×4 EXPEDITION FLEET</div>
         <div class="ctrl-row" id="ws-vehicles"></div>
         <div class="ws-spec-bar" id="ws-vehicle-specs"></div>
+        <div class="ws-stat-bars" id="ws-stat-bars"></div>
       </div>
 
       <div>
@@ -1105,6 +1150,7 @@
       </div>
 
       <div class="modal-actions">
+        <button class="chip-btn active" id="btn-menu-repair">🔧 FIELD REPAIR (2)</button>
         <button class="chip-btn" id="btn-menu-restart">RESTART DRIVE</button>
         <button class="chip-btn" id="btn-menu-workshop">GARAGE &amp; CUSTOMISE</button>
         <button class="chip-btn" id="btn-menu-lobby">BASECAMP LOBBY</button>
@@ -1155,6 +1201,6 @@
     </div>
   </div>
 
-  <script type="module" src="./engine3d/main.js?v=20261230f"></script>
+  <script type="module" src="./engine3d/main.js?v=20261231a"></script>
 </body>
 </html>

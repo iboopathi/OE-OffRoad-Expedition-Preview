@@ -11,14 +11,14 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
-import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261230f';
-import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261230f';
+import { HighlandsWorld, sampleTerrain, SURFACE_PHYSICS, ROCK_OBSTACLES, trailCenterX, trailTangent } from './terrain.js?v=20261231a';
+import { HighlandsLighting, ENV_PRESETS } from './lighting.js?v=20261231a';
 import {
   OffroadVehicle3D, VEHICLE_CATALOG, PAINT_FINISHES, FINISH_TYPES,
   ACCENT_COLORS, ENGINE_TUNES, SUSPENSION_TUNES, RIM_FINISHES, INDIAN_RTO_PRESETS,
-} from './vehicle3d.js?v=20261230f';
-import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261230f';
-import { IntroCinematicDirector } from './intro_cinematic.js?v=20261230f';
+} from './vehicle3d.js?v=20261231a';
+import { ExpeditionCharacterAndWorkshop, WORKSHOP_ORIGIN, WORKSHOP_CAMERAS, CHARACTER_OUTFITS } from './workshop_lobby.js?v=20261231a';
+import { IntroCinematicDirector } from './intro_cinematic.js?v=20261231a';
 
 const SAVE_KEY = 'oe_expedition_3d_v1';
 
@@ -31,7 +31,7 @@ export const EXPLORER_RANKS = [
   { tier: 5, roman: 'V',   name: 'APEX EXPEDITIONIST',minXp: 3600 },
 ];
 
-// Four Distinct Playable Highlands Expedition Contracts (Master Prompt Section 7.4)
+// Six Distinct Playable Western Ghats Expedition Contracts (Master Prompt Section 7.4)
 export const EXPEDITION_MISSIONS = [
   {
     id: 'summit',
@@ -57,7 +57,7 @@ export const EXPEDITION_MISSIONS = [
     timeLimitSec: 0,
     rewardCr: 450,
     rewardXp: 260,
-    desc: 'Heavy monsoon rain: battle Mud Pit, climb Rocky Pass, wade River Ford & cross Timber Bridge (4 Checkpoints · +450 CR).',
+    desc: 'Monsoon thunderstorm: battle Mud Pit, climb Rocky Pass, wade River Ford & cross Timber Bridge (4 Checkpoints · +450 CR).',
   },
   {
     id: 'sprint',
@@ -70,12 +70,12 @@ export const EXPEDITION_MISSIONS = [
     timeLimitSec: 95,
     rewardCr: 600,
     rewardXp: 380,
-    desc: "Golden Hour 95-second time trial across Cedar Bridge & Cloud Plateau to Eagle's Peak (3 Checkpoints · +600 CR).",
+    desc: "Sunset 95-second time trial across Cedar Bridge & Cloud Plateau to Eagle's Peak (3 Checkpoints · +600 CR).",
   },
   {
     id: 'night_relics',
-    shortName: 'NIGHT RELICS',
-    title: 'NIGHT CRAWL & RELIC HUNT',
+    shortName: 'NIGHT CRATES',
+    title: 'NIGHT CRAWL & CRATE HUNT',
     type: 'relics',
     weather: 'night',
     startZ: 2.0,
@@ -84,7 +84,34 @@ export const EXPEDITION_MISSIONS = [
     timeLimitSec: 0,
     rewardCr: 550,
     rewardXp: 340,
-    desc: 'Moonlit exploration: use optical headlights & Topo radar to discover 3 Hidden Supply Crates (+550 CR · +340 XP).',
+    desc: 'Moonlit exploration: use optical headlights & Trail Map to discover 3 Hidden Supply Crates (+550 CR · +340 XP).',
+  },
+  {
+    id: 'recovery',
+    shortName: 'GHAT RECOVERY',
+    title: 'WESTERN GHATS MUD RESCUE',
+    type: 'checkpoints',
+    weather: 'monsoon',
+    startZ: 46.0,
+    startFuel: 0.55,
+    checkpointIndices: [1, 2, 3, 4, 5],
+    timeLimitSec: 0,
+    rewardCr: 650,
+    rewardXp: 400,
+    desc: 'Low-fuel monsoon rescue: start deep in Mud Pit (55% diesel), winch free & reach Cloud Plateau (5 Checkpoints · +650 CR).',
+  },
+  {
+    id: 'freeroam',
+    shortName: 'FREE EXPLORE',
+    title: 'HIGHLANDS OPEN ROAM',
+    type: 'freeroam',
+    weather: 'day',
+    startZ: 2.0,
+    checkpointIndices: [],
+    timeLimitSec: 0,
+    rewardCr: 200,
+    rewardXp: 120,
+    desc: 'Zero-pressure 420m open exploration: roam freely, test custom 4×4 builds, hunt all 5 Crates & shoot Photo Mode.',
   },
 ];
 
@@ -305,6 +332,59 @@ class ExpeditionAudio {
       o.stop(st + 0.26);
     });
   }
+  playThunder() {
+    if (!this.started || this.muted || !this.ctx || !this.noiseSrc?.buffer) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseSrc.buffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(210, t);
+    lp.frequency.exponentialRampToValueAtTime(58, t + 1.65);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.45, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.85);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(this.master);
+    src.start(t);
+    src.stop(t + 1.9);
+  }
+  playShiftClunk() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(145, t);
+    o.frequency.exponentialRampToValueAtTime(62, t + 0.055);
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    o.connect(g);
+    g.connect(this.master);
+    o.start(t);
+    o.stop(t + 0.065);
+  }
+  playRepair() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    [340, 480, 640].forEach((hz, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = hz;
+      const st = t + i * 0.075;
+      g.gain.setValueAtTime(0.001, st);
+      g.gain.linearRampToValueAtTime(0.16, st + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.16);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(st);
+      o.stop(st + 0.18);
+    });
+  }
 }
 
 class OffroadApp {
@@ -328,6 +408,7 @@ class OffroadApp {
     this.workshopCamTargetPos = new THREE.Vector3();
     this.workshopCamTargetLook = new THREE.Vector3();
     this.workshopLerpActive = false;
+    this.workshopSpinActive = false;
 
     this.audio = new ExpeditionAudio();
     this.activeMissionId = this.save.selectedMission || 'summit';
@@ -336,6 +417,7 @@ class OffroadApp {
     this.expeditionTime = 0;
     this.missionTimeLeft = 0;
     this.missionRelicsCollected = 0;
+    this.repairKits = 2;
     this.savedDriveState = null; // Preserves pose, fuel & elapsed time across Workshop visits!
     this.menuOpen = false;
     this.resultsOpen = false;
@@ -345,6 +427,7 @@ class OffroadApp {
     this._minimapCounter = 0;
     this._compassCounter = 0;
     this._hornCount = 0;
+    this._thunderCount = 0;
 
     this.clock = new THREE.Clock();
     this.fpsAccum = 0;
@@ -480,6 +563,11 @@ class OffroadApp {
 
     loadStatus.textContent = 'LOADING PHYSICAL HDRI & EXTENDED ATMOSPHERE...';
     this.lighting = new HighlandsLighting(this.scene, this.renderer);
+    this.lighting.onThunder = () => {
+      this._thunderCount++;
+      this.audio.playThunder();
+      this._vibrate(25);
+    };
     await this.lighting.applyPreset('day');
 
     loadStatus.textContent = 'BUILDING 420M HIGHLANDS, 3-SPECIES FOREST & 940M MOUNTAIN HORIZON...';
@@ -493,16 +581,30 @@ class OffroadApp {
     await this.vehicle.load(this.save.equipped.vehicleId || 'scout');
     this.vehicle.applyUpgrades();
 
-    // Wire solid-obstacle impact audio feedback (throttled cleanly to 180ms)
+    // Wire solid-obstacle impact audio, Android haptics, hull event ticker, gear shifts & snorkel flood warnings!
     this.vehicle.onCollision = (impact, kind) => {
       const now = performance.now();
       if (now - this._lastImpactMs < 180) return;
       this._lastImpactMs = now;
       this.audio.playImpact(impact);
+      this._vibrate(Math.round(Math.min(75, Math.max(18, impact * 12))));
       if (impact > 2.2 && this.mode === 'driving') {
         const label = kind === 'tree' ? 'TREE TRUNK' : (kind === 'cliff' ? 'ROCK WALL' : 'OBSTACLE');
-        this.showToast(`CHASSIS IMPACT · ${label}`);
+        const hp = Math.round(this.vehicle.hullIntegrity * 100);
+        this.showToast(`CHASSIS IMPACT · ${label} · HULL ${hp}%`);
+        this.pushEvent(`⚠ ${label} IMPACT · HULL ${hp}%`, 'warn');
       }
+    };
+    this.vehicle.onGearShift = () => {
+      if (this.mode !== 'driving') return;
+      this.audio.playShiftClunk();
+      this._vibrate(10);
+    };
+    this.vehicle.onFloodWarning = () => {
+      if (this.mode !== 'driving') return;
+      this._vibrate(45);
+      this.showToast('⚠ ENGINE FLOODING — INSTALL SNORKEL IN GARAGE!');
+      this.pushEvent('⚠ DEEP WATER FLOODING · INSTALL SNORKEL', 'warn');
     };
 
     loadStatus.textContent = 'LOADING RIGGED EXPEDITION CHARACTER & 3D WORKSHOP...';
@@ -884,10 +986,12 @@ class OffroadApp {
     this.campShop.setWorkshopVisible(false);
 
     if (preservePose && this.savedDriveState) {
-      // Restore exact pre-workshop trail progress, fuel, mud & elapsed timer!
+      // Restore exact pre-workshop trail progress, fuel, hull, mud & elapsed timer!
       const s = this.savedDriveState;
       this.vehicle.placeAt(s.x, s.z, s.yaw);
       this.vehicle.fuel = s.fuel;
+      this.vehicle.hullIntegrity = s.hullIntegrity ?? 1.0;
+      this.vehicle.engineHealth = s.engineHealth ?? 1.0;
       this.vehicle.mudAmount = s.mudAmount;
       this.expeditionTime = s.expeditionTime;
       this.missionTimeLeft = s.missionTimeLeft ?? this.missionTimeLeft;
@@ -900,16 +1004,20 @@ class OffroadApp {
       this.weatherKey = m.weather || 'day';
       this.setWeatherPreset(this.weatherKey);
       this.vehicle.placeAt(trailCenterX(m.startZ), m.startZ);
-      this.vehicle.fuel = 1.0;
+      this.vehicle.repairAll();
+      this.vehicle.fuel = typeof m.startFuel === 'number' ? m.startFuel : 1.0;
       this.vehicle.mudAmount = 0.0;
       this.vehicle.boostHeat = 0;
       this.vehicle.boostOverheated = false;
+      this.repairKits = 2;
       this.expeditionTime = 0;
       this.missionTimeLeft = m.timeLimitSec || 0;
       this.missionCompleted = false;
       this.missionFailed = false;
       this.missionRelicsCollected = 0;
       this.world.clearTireTracks();
+      const feed = document.getElementById('hud-event-feed');
+      if (feed) feed.innerHTML = '';
 
       // Configure checkpoints for this mission contract!
       const activeSet = new Set(m.checkpointIndices || []);
@@ -918,13 +1026,14 @@ class OffroadApp {
         cp.reached = !cp.active;
         cp.flags.forEach((f) => { f.material = cp.active ? cp.activeMat : cp.doneMat; });
       }
-      // Reset discovery crates for Night Relic Hunt or reflect saved discoveries
+      // Reset discovery crates for Night Crate Hunt or reflect saved discoveries
       if (this.world.discoveryCrates) {
         for (const cr of this.world.discoveryCrates) {
           cr.collected = (m.type === 'relics') ? false : !!this.save.discoveredRelics[cr.id];
           cr.halo.material = cr.collected ? cr.doneHaloMat : cr.activeHaloMat;
         }
       }
+      this.pushEvent(`▶ ${m.title}`, 'good');
     }
 
     this.camera.fov = this._fovForCamMode(this.camMode);
@@ -933,6 +1042,7 @@ class OffroadApp {
     this._snapChaseCamera();
     this._syncModeUI();
     this._syncDrivingToggleUI();
+    this._syncRepairButton();
     this._renderMinimap();
     this._renderCompass();
   }
@@ -943,13 +1053,15 @@ class OffroadApp {
     this.setPovDrawerOpen(false);
     this._clearAllInputs();
 
-    // Save current trail progress when opening Workshop mid-expedition so DRIVE RIG returns here!
+    // Save current trail progress when opening Workshop mid-expedition so RESUME DRIVE returns here!
     if (this.mode === 'driving') {
       this.savedDriveState = {
         x: this.vehicle.pos.x,
         z: this.vehicle.pos.z,
         yaw: this.vehicle.yaw,
         fuel: this.vehicle.fuel,
+        hullIntegrity: this.vehicle.hullIntegrity,
+        engineHealth: this.vehicle.engineHealth,
         mudAmount: this.vehicle.mudAmount,
         expeditionTime: this.expeditionTime,
         missionTimeLeft: this.missionTimeLeft,
@@ -957,6 +1069,8 @@ class OffroadApp {
     }
 
     this.mode = 'workshop';
+    this.workshopSpinActive = false;
+    document.getElementById('btn-ws-spin')?.classList.remove('active');
     this.campShop.setCharacterVisible(false);
     this.campShop.setWorkshopVisible(true);
     this.lighting.applyPreset('workshop');
@@ -974,6 +1088,63 @@ class OffroadApp {
     this.focusWorkshopCamera('overview', true);
     this._renderWorkshopPanel();
     this._syncModeUI();
+  }
+
+  _vibrate(ms = 20) {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') {
+        window.AndroidBridge.vibrate(ms);
+      } else if (navigator.vibrate) {
+        navigator.vibrate(ms);
+      }
+    } catch { /* optional haptics */ }
+  }
+
+  pushEvent(text, tone = 'info') {
+    const feed = document.getElementById('hud-event-feed');
+    if (!feed) return;
+    const item = document.createElement('div');
+    item.className = 'evt-line' + (tone === 'warn' ? ' warn' : (tone === 'good' ? ' good' : ''));
+    item.textContent = text;
+    feed.appendChild(item);
+    while (feed.children.length > 3) {
+      feed.removeChild(feed.firstChild);
+    }
+    setTimeout(() => { if (item.parentNode) item.remove(); }, 5200);
+  }
+
+  _syncRepairButton() {
+    const btn = document.getElementById('btn-menu-repair');
+    if (!btn) return;
+    btn.textContent = `🔧 FIELD REPAIR (${this.repairKits})`;
+    btn.classList.toggle('active', this.repairKits > 0);
+  }
+
+  useRepairKit() {
+    if (this.repairKits <= 0) {
+      this.showToast('NO REPAIR KITS LEFT · FIND SUPPLY CRATES!');
+      return false;
+    }
+    this.repairKits--;
+    this.vehicle.repairAll();
+    this.audio.playRepair();
+    this._vibrate(35);
+    this._syncRepairButton();
+    this.setPauseMenuOpen(false);
+    this.showToast(`🔧 FIELD REPAIR COMPLETE · HULL 100% (${this.repairKits} LEFT)`);
+    this.pushEvent('🔧 FIELD REPAIR · HULL & ENGINE 100%', 'good');
+    return true;
+  }
+
+  toggleWorkshopSpin() {
+    this.workshopSpinActive = !this.workshopSpinActive;
+    document.getElementById('btn-ws-spin')?.classList.toggle('active', this.workshopSpinActive);
+    if (this.workshopSpinActive) {
+      this.workshopLerpActive = false;
+      this.showToast('GARAGE TURNTABLE: ON');
+    } else {
+      this.showToast('GARAGE TURNTABLE: PAUSED');
+    }
   }
 
   focusWorkshopCamera(presetKey, instant = false) {
@@ -1109,15 +1280,33 @@ class OffroadApp {
     const et = ENGINE_TUNES.find((e) => e.id === u.engineTune) || ENGINE_TUNES[0];
 
     const specBar = document.getElementById('ws-vehicle-specs');
+    const effTorque = Math.round(spec.baseTorque * et.torqueMult);
+    const effTopKmh = Math.round(spec.maxSpeed * et.speedMult * 3.6);
+    const totalLiftCm = Math.round(this.vehicle.liftHeight * 100);
     if (specBar) {
-      const effTorque = Math.round(spec.baseTorque * et.torqueMult);
-      const effTopKmh = Math.round(spec.maxSpeed * et.speedMult * 3.6);
-      const totalLiftCm = Math.round(this.vehicle.liftHeight * 100);
       specBar.innerHTML = `
         <div class="ws-spec-cell"><div class="ws-spec-k">TORQUE</div><div class="ws-spec-v">${effTorque} NM</div></div>
         <div class="ws-spec-cell"><div class="ws-spec-k">TOP SPEED</div><div class="ws-spec-v">${effTopKmh} KM/H</div></div>
         <div class="ws-spec-cell"><div class="ws-spec-k">MASS / LIFT</div><div class="ws-spec-v">${spec.mass}KG · +${totalLiftCm}CM</div></div>
       `;
+    }
+    const statBars = document.getElementById('ws-stat-bars');
+    if (statBars) {
+      const pwrPct = Math.min(100, Math.round((effTopKmh / 115) * 100));
+      const trqPct = Math.min(100, Math.round((effTorque / 820) * 100));
+      const clrPct = Math.min(100, Math.round(48 + totalLiftCm * 1.9 + ((u.tireScale || 1.0) - 0.9) * 45));
+      const grpPct = Math.min(100, Math.round(62 + (u.mudTires ? 18 : 0) + (u.suspTune === 'soft' ? 10 : (u.suspTune === 'stiff' ? 6 : 4)) + (u.trackStance || 0) * 55));
+      statBars.innerHTML = [
+        ['POWER', pwrPct],
+        ['TORQUE', trqPct],
+        ['CLEARANCE', clrPct],
+        ['OFF-ROAD GRIP', grpPct],
+      ].map(([lbl, pct]) => `
+        <div class="ws-stat-item">
+          <div class="ws-stat-hd"><span>${lbl}</span><span>${pct}</span></div>
+          <div class="ws-stat-track"><div class="ws-stat-fill" style="width:${pct}%"></div></div>
+        </div>
+      `).join('');
     }
 
     const plateInp = document.getElementById('ws-plate-input');
@@ -1597,6 +1786,8 @@ class OffroadApp {
 
     // Pause / Quick Menu controls
     document.getElementById('btn-menu-resume').onclick = () => { this.audio.playClick(); this.setPauseMenuOpen(false); };
+    const repairBtn = document.getElementById('btn-menu-repair');
+    if (repairBtn) repairBtn.onclick = () => { this.audio.init(); this.useRepairKit(); };
     document.getElementById('btn-menu-restart').onclick = () => { this.audio.playClick(); this.enterDriving(false); this.showToast('EXPEDITION RESTARTED'); };
     document.getElementById('btn-menu-workshop').onclick = () => { this.audio.playClick(); this.enterWorkshop(); };
     document.getElementById('btn-menu-lobby').onclick = () => { this.audio.playClick(); this.enterLobby(); };
@@ -1628,7 +1819,7 @@ class OffroadApp {
     document.getElementById('btn-4l').onclick = () => { this.vehicle.lowRange4L = !this.vehicle.lowRange4L; this._syncDrivingToggleUI(); this.showToast(this.vehicle.lowRange4L ? '4×4 LOW-RANGE ENGAGED' : '4×4 HIGH-RANGE'); };
     document.getElementById('btn-diff').onclick = () => { this.vehicle.diffLock = !this.vehicle.diffLock; this._syncDrivingToggleUI(); this.showToast(this.vehicle.diffLock ? 'DIFF LOCK ENGAGED' : 'DIFF OPEN'); };
     document.getElementById('btn-psi').onclick = () => { this.vehicle.airedDown18Psi = !this.vehicle.airedDown18Psi; this._syncDrivingToggleUI(); this.showToast(this.vehicle.airedDown18Psi ? 'MUD 18 PSI AIR-DOWN' : 'TYRE 34 PSI TRAIL'); };
-    document.getElementById('btn-winch').onclick = () => { this.showToast(this.vehicle.toggleWinch()); this._syncDrivingToggleUI(); };
+    document.getElementById('btn-winch').onclick = () => { const msg = this.vehicle.toggleWinch(); this.showToast(msg); this.pushEvent(`⚓ ${msg}`, 'info'); this._syncDrivingToggleUI(); };
     document.getElementById('btn-lights').onclick = () => { this.cycleHeadlights(); };
     document.getElementById('btn-wipers').onclick = () => { this.vehicle.wipersOn = !this.vehicle.wipersOn; this._syncDrivingToggleUI(); };
 
@@ -1639,8 +1830,15 @@ class OffroadApp {
       b.onclick = () => { this.audio.init(); this.audio.playClick(); this.applyQualityTier(b.dataset.gfx); };
     });
     document.querySelectorAll('[data-ws-cam]').forEach((b) => {
-      b.onclick = () => { this.audio.playClick(); this.focusWorkshopCamera(b.dataset.wsCam); };
+      b.onclick = () => {
+        this.audio.playClick();
+        this.workshopSpinActive = false;
+        document.getElementById('btn-ws-spin')?.classList.remove('active');
+        this.focusWorkshopCamera(b.dataset.wsCam);
+      };
     });
+    const wsSpinBtn = document.getElementById('btn-ws-spin');
+    if (wsSpinBtn) wsSpinBtn.onclick = () => { this.audio.playClick(); this.toggleWorkshopSpin(); };
 
     // Live 3D Indian HSRP RTO Number Plate Customizer
     const plateInp = document.getElementById('ws-plate-input');
@@ -2189,6 +2387,14 @@ class OffroadApp {
     document.getElementById('hud-rpm-fill').style.width = `${Math.min(100, ((this.vehicle.rpm - 750) / 4850) * 100)}%`;
     document.getElementById('hud-fuel-fill').style.width = `${Math.round(this.vehicle.fuel * 100)}%`;
 
+    const hullFill = document.getElementById('hud-hull-fill');
+    if (hullFill) {
+      const hp = Math.min(this.vehicle.hullIntegrity ?? 1, this.vehicle.engineHealth ?? 1);
+      hullFill.style.width = `${Math.round(hp * 100)}%`;
+      hullFill.classList.toggle('warn', hp < 0.60 && hp >= 0.35);
+      hullFill.classList.toggle('crit', hp < 0.35);
+    }
+
     const boostFill = document.getElementById('hud-boost-fill');
     if (boostFill) {
       boostFill.style.width = `${Math.round((this.vehicle.boostHeat || 0) * 100)}%`;
@@ -2222,11 +2428,13 @@ class OffroadApp {
       const needsWinchHelp = (this.vehicle.stuckTimer || 0) > 1.8 && !this.vehicle.winchActive;
       const lightsOn = (this.vehicle.headlightMode > 0) || !!this.vehicle.headlightsOn;
       const needsNightLight = (this.weatherKey === 'night') && !lightsOn;
+      const needsRepair = Math.min(this.vehicle.hullIntegrity ?? 1, this.vehicle.engineHealth ?? 1) < 0.50 && this.repairKits > 0;
 
       let tipText = '';
       if (needsMudHelp) tipText = 'TIP: ENGAGE 4×4 LOW OR MUD 18 PSI';
       else if (needsWinchHelp) tipText = 'TIP: TAP WINCH TO PULL FREE';
       else if (needsNightLight) tipText = 'TIP: TURN ON HEADLIGHT';
+      else if (needsRepair) tipText = 'TIP: HULL DAMAGED — OPEN MENU TO REPAIR';
 
       if (tipText) {
         tipEl.textContent = tipText;
@@ -2277,10 +2485,14 @@ class OffroadApp {
           this.save.discoveredRelics[cr.id] = true;
           this.missionRelicsCollected++;
           this.save.credits += 120;
+          this.repairKits = Math.min(3, this.repairKits + 1);
+          this._syncRepairButton();
           this._awardXp(80);
           this._persistSave();
           this.audio.playDiscoveryChime();
-          this.showToast(`★ SUPPLY CRATE FOUND: ${cr.name} · +120 CR · +80 XP`);
+          this._vibrate(30);
+          this.showToast(`★ SUPPLY CRATE FOUND: ${cr.name} · +120 CR · +1 REPAIR KIT`);
+          this.pushEvent(`★ CRATE: ${cr.name} · +120 CR`, 'good');
 
           if (m.type === 'relics' && this.missionRelicsCollected >= (m.relicGoal || 3) && !this.missionCompleted && !this.missionFailed) {
             this.missionCompleted = true;
@@ -2303,7 +2515,22 @@ class OffroadApp {
     // Mission Objective & Checkpoint Progression
     const objEl = document.getElementById('hud-objective');
     let objX = null, objZ = null;
-    if (m.type === 'relics') {
+    if (m.type === 'freeroam') {
+      let nearest = null;
+      let bestDist = Infinity;
+      for (const cr of (this.world.discoveryCrates || [])) {
+        if (cr.collected) continue;
+        const d = Math.hypot(this.vehicle.pos.x - cr.x, this.vehicle.pos.z - cr.z);
+        if (d < bestDist) { bestDist = d; nearest = cr; }
+      }
+      if (nearest) {
+        objX = nearest.x; objZ = nearest.z;
+        const arrow = this._bearingArrowTo(nearest.x, nearest.z);
+        objEl.textContent = `${arrow} FREE EXPLORE · NEAREST CRATE ${Math.round(bestDist)} m`;
+      } else {
+        objEl.textContent = '★ FREE EXPLORE · ALL 5 CRATES DISCOVERED';
+      }
+    } else if (m.type === 'relics') {
       const goal = m.relicGoal || 3;
       let nearest = null;
       let bestDist = Infinity;
@@ -2338,7 +2565,9 @@ class OffroadApp {
           this.vehicle.fuel = Math.min(1.0, this.vehicle.fuel + 0.20);
           this._persistSave();
           this.audio.playClick();
+          this._vibrate(25);
           this.showToast(`CHECKPOINT ${reachedCount}/${activeIndices.length} · +150 CR · +20% FUEL`);
+          this.pushEvent(`✓ CHECKPOINT ${reachedCount}/${activeIndices.length} · +150 CR`, 'good');
           if (reachedCount >= activeIndices.length && !this.missionCompleted && !this.missionFailed) {
             this.missionCompleted = true;
             this.save.completedMissions[m.id] = true;
@@ -2426,7 +2655,11 @@ class OffroadApp {
       this.orbit.update();
     } else if (this.mode === 'workshop') {
       this.vehicle._syncVisualTransform(dt, false, false);
-      if (this.workshopLerpActive) {
+      if (this.workshopSpinActive && dt > 0) {
+        const off = this.camera.position.clone().sub(this.orbit.target);
+        off.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.42);
+        this.camera.position.copy(this.orbit.target).add(off);
+      } else if (this.workshopLerpActive) {
         this.camera.position.lerp(this.workshopCamTargetPos, Math.min(1, dt * 6.0));
         this.orbit.target.lerp(this.workshopCamTargetLook, Math.min(1, dt * 6.0));
         if (this.camera.position.distanceTo(this.workshopCamTargetPos) < 0.04) this.workshopLerpActive = false;

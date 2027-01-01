@@ -143,6 +143,13 @@ export class HighlandsLighting {
     this.sunDir = new THREE.Vector3(0.5, 0.6, 0.6).normalize();
     this._presetSeq = 0;
     this._tmpRainVec = new THREE.Vector3();
+    this._baseSunIntensity = 2.35;
+    this._baseHemiIntensity = 0.68;
+    this.lightningTimer = 7.5;
+    this.lightningFlash = 0.0;
+    this._lightningPulsePhase = 0.0;
+    this.thunderDelay = -1.0;
+    this.onThunder = null;
   }
 
   _buildCloudDome() {
@@ -153,6 +160,7 @@ export class HighlandsLighting {
       uDarkness: { value: 0.2 },
       uCoverage: { value: 0.46 },
       uNight: { value: 0.0 },
+      uFlash: { value: 0.0 },
     };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -173,6 +181,7 @@ export class HighlandsLighting {
         uniform float uDarkness;
         uniform float uCoverage;
         uniform float uNight;
+        uniform float uFlash;
         varying vec3 vWorldDir;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -205,6 +214,7 @@ export class HighlandsLighting {
           vec3 baseShadow = mix(vec3(0.42, 0.47, 0.52), vec3(0.16, 0.20, 0.24), uDarkness);
           vec3 col = mix(baseShadow, baseLit, clamp(d2 * 0.85 + silver, 0.0, 1.0));
           col = mix(col, vec3(0.05, 0.07, 0.12), uNight);
+          col += vec3(0.55, 0.68, 0.88) * uFlash * (0.45 + 0.55 * density);
 
           float horizonFade = smoothstep(0.06, 0.28, dir.y);
           gl_FragColor = vec4(col, density * horizonFade * 0.62);
@@ -297,9 +307,14 @@ export class HighlandsLighting {
 
     this.sunLight.color.setHex(p.sunColor);
     this.sunLight.intensity = p.sunIntensity;
+    this._baseSunIntensity = p.sunIntensity;
     this.hemiLight.color.setHex(p.hemiSky);
     this.hemiLight.groundColor.setHex(p.hemiGround);
     this.hemiLight.intensity = p.hemiIntensity;
+    this._baseHemiIntensity = p.hemiIntensity;
+    this.lightningFlash = 0.0;
+    this.thunderDelay = -1.0;
+    this.cloudUniforms.uFlash.value = 0.0;
 
     this.scene.fog = new THREE.FogExp2(p.fogColor, p.fogDensity);
     this.renderer.toneMappingExposure = p.exposure;
@@ -319,6 +334,15 @@ export class HighlandsLighting {
     }
   }
 
+  triggerLightning() {
+    this.lightningFlash = 1.0;
+    this._lightningPulsePhase = 0.0;
+    this.thunderDelay = 0.55;
+    this.cloudUniforms.uFlash.value = 1.0;
+    this.sunLight.intensity = this._baseSunIntensity + 1.45;
+    this.hemiLight.intensity = this._baseHemiIntensity + 0.85;
+  }
+
   setQualityTier(tier) {
     const mapRes = tier === 'HIGH' ? 2048 : (tier === 'MED' ? 1024 : 512);
     if (this.sunLight.shadow.mapSize.x !== mapRes) {
@@ -333,6 +357,35 @@ export class HighlandsLighting {
   update(dt, anchorPos, vehicleMatrixInv = null) {
     this.cloudUniforms.uTime.value += dt;
     this.cloudDome.position.set(anchorPos.x, 0, anchorPos.z);
+
+    // Realistic Monsoon Double-Strobe Lightning & Delayed Rolling Thunder!
+    if (this.rainIntensity > 0.5 && this.currentPresetKey !== 'workshop' && dt > 0) {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 9.0 + Math.random() * 8.0;
+        this.triggerLightning();
+      }
+    }
+    if (this.lightningFlash > 0.001 && dt > 0) {
+      this._lightningPulsePhase += dt;
+      // Realistic primary flash + brief secondary re-strike at ~0.16s!
+      const p = this._lightningPulsePhase;
+      const pulse = p < 0.11 ? (1.0 - p * 7.0) : (p > 0.15 && p < 0.28 ? (1.0 - (p - 0.15) * 6.5) * 0.72 : Math.max(0, this.lightningFlash - dt * 4.5));
+      this.lightningFlash = Math.max(0, Math.min(1, pulse));
+      this.cloudUniforms.uFlash.value = this.lightningFlash;
+      this.sunLight.intensity = this._baseSunIntensity + this.lightningFlash * 1.45;
+      this.hemiLight.intensity = this._baseHemiIntensity + this.lightningFlash * 0.85;
+    } else if (this.lightningFlash === 0 && this.cloudUniforms.uFlash.value > 0) {
+      this.cloudUniforms.uFlash.value = 0;
+      this.sunLight.intensity = this._baseSunIntensity;
+      this.hemiLight.intensity = this._baseHemiIntensity;
+    }
+    if (this.thunderDelay >= 0 && dt > 0) {
+      this.thunderDelay -= dt;
+      if (this.thunderDelay < 0 && this.onThunder) {
+        this.onThunder();
+      }
+    }
 
     // Follow anchor smoothly with directional shadow frustum so shadows stay crisp around the vehicle!
     const snap = 0.5;

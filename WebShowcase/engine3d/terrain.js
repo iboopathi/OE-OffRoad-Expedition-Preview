@@ -723,42 +723,67 @@ export class HighlandsWorld {
   _buildWaterfall() {
     // Scenic Highlands Waterfall cascading down the eastern rocky cliff into the River Crossing!
     const wfGroup = new THREE.Group();
+    wfGroup.name = 'HighlandsGorgeWaterfall';
     const wx = trailCenterX(121) + 21.0;
     const wz = 121.0;
 
     const wfTex = loadTex(this.texLoader, THREE_TEX_BASE + 'waternormals.jpg', false, 2);
     this.waterfallTex = wfTex;
     const wfMat = new THREE.MeshStandardMaterial({
-      color: 0xd6eef5,
-      emissive: 0x3b6370,
-      emissiveIntensity: 0.35,
+      color: 0xd8ecf2,
+      emissive: 0x3b6070,
+      emissiveIntensity: 0.16,
       roughness: 0.18,
-      metalness: 0.05,
+      metalness: 0.04,
       normalMap: wfTex,
       transparent: true,
-      opacity: 0.80,
+      opacity: 0.78,
       side: THREE.DoubleSide,
     });
-    const wfGeom = new THREE.CylinderGeometry(2.6, 3.8, 12.5, 16, 8, true, -0.5, 1.0);
+    const wfGeom = new THREE.CylinderGeometry(2.6, 4.1, 13.0, 16, 8, true, -0.52, 1.04);
     const wfMesh = new THREE.Mesh(wfGeom, wfMat);
-    wfMesh.position.set(wx, WATER_LEVEL + 5.8, wz);
+    wfMesh.position.set(wx, WATER_LEVEL + 6.0, wz);
     wfMesh.rotation.y = -Math.PI * 0.5;
     wfGroup.add(wfMesh);
 
-    const mistTex = this.texLoader.load(TEX_BASE + 'particle_dust_puff.png');
-    mistTex.colorSpace = THREE.SRGBColorSpace;
+    // Secondary twin cascade stream tumbling down adjacent cliff ledge
+    const wfSide = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.9, 10.5, 12, 6, true, -0.45, 0.9), wfMat);
+    wfSide.position.set(wx - 0.6, WATER_LEVEL + 4.9, wz + 5.2);
+    wfSide.rotation.y = -Math.PI * 0.45;
+    wfGroup.add(wfSide);
+
+    // Frothy expanding plunge-pool foam rings at river impact point
+    const foamCan = document.createElement('canvas');
+    foamCan.width = 64; foamCan.height = 64;
+    const fctx = foamCan.getContext('2d');
+    const fg = fctx.createRadialGradient(32, 32, 10, 32, 32, 30);
+    fg.addColorStop(0.0, 'rgba(240,252,255,0.68)');
+    fg.addColorStop(0.65, 'rgba(225,246,252,0.42)');
+    fg.addColorStop(1.0, 'rgba(220,242,250,0.0)');
+    fctx.fillStyle = fg;
+    fctx.fillRect(0, 0, 64, 64);
+    const foamTex = new THREE.CanvasTexture(foamCan);
+    foamTex.colorSpace = THREE.SRGBColorSpace;
+    this.waterfallFoamRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.5, 11.5),
+      new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.72, depthWrite: false })
+    );
+    this.waterfallFoamRing.rotation.x = -Math.PI / 2;
+    this.waterfallFoamRing.position.set(wx - 2.6, WATER_LEVEL + 0.06, wz + 1.2);
+    wfGroup.add(this.waterfallFoamRing);
+
     const mistMat = new THREE.SpriteMaterial({
-      map: mistTex,
-      color: 0xe6f4f8,
+      map: foamTex,
+      color: 0xeaf6fa,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.34,
       depthWrite: false,
     });
     this.waterfallMistSprites = [];
     for (let i = 0; i < 8; i++) {
       const sp = new THREE.Sprite(mistMat.clone());
-      sp.position.set(wx - 2.2 + (Math.random() - 0.5) * 3.8, WATER_LEVEL + 1.0 + i * 0.55, wz + (Math.random() - 0.5) * 4.5);
-      const s = 3.8 + Math.random() * 2.8;
+      sp.position.set(wx - 2.4 + (Math.random() - 0.5) * 4.2, WATER_LEVEL + 0.9 + i * 0.52, wz + 0.8 + (Math.random() - 0.5) * 5.6);
+      const s = 3.6 + Math.random() * 2.6;
       sp.scale.set(s, s, 1);
       sp.userData = { baseY: sp.position.y, phase: i * 0.9 };
       wfGroup.add(sp);
@@ -767,6 +792,41 @@ export class HighlandsWorld {
 
     this.group.add(wfGroup);
     this.waterfallGroup = wfGroup;
+
+    // Soaring Western Ghats Mountain Eagles circling thermals above River Gorge & Eagle's Peak Summit!
+    const eaglesGrp = new THREE.Group();
+    eaglesGrp.name = 'HighlandSoaringEagles';
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a1f16, roughness: 0.85 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1e, roughness: 0.88, side: THREE.DoubleSide });
+    const wingGeo = new THREE.PlaneGeometry(1.15, 0.38);
+    wingGeo.translate(0.57, 0, 0);
+    const bodyGeo = new THREE.ConeGeometry(0.10, 0.72, 5);
+    bodyGeo.rotateX(Math.PI / 2);
+
+    this.soaringEagles = [];
+    const flockSpecs = [
+      { cx: trailCenterX(122) + 4, cz: 122, alt: 16.5, rad: 16, spd: 0.28, ph: 0.4 },
+      { cx: trailCenterX(122) - 4, cz: 130, alt: 19.5, rad: 20, spd: 0.24, ph: 2.2 },
+      { cx: trailCenterX(185),     cz: 185, alt: 26.0, rad: 24, spd: 0.26, ph: 4.2 },
+      { cx: trailCenterX(298) + 2, cz: 298, alt: 38.0, rad: 22, spd: 0.30, ph: 1.0 },
+      { cx: trailCenterX(298) - 4, cz: 306, alt: 43.0, rad: 28, spd: 0.22, ph: 3.5 },
+      { cx: trailCenterX(48),      cz: 48,  alt: 21.0, rad: 20, spd: 0.25, ph: 5.1 },
+    ];
+    for (const fs of flockSpecs) {
+      const bird = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      const wingL = new THREE.Mesh(wingGeo, wingMat);
+      wingL.rotation.x = -Math.PI / 2;
+      const wingR = new THREE.Mesh(wingGeo, wingMat);
+      wingR.rotation.x = -Math.PI / 2;
+      wingR.scale.x = -1;
+      bird.add(body, wingL, wingR);
+      bird.scale.setScalar(1.35);
+      bird.userData = { ...fs, wingL, wingR };
+      eaglesGrp.add(bird);
+      this.soaringEagles.push(bird);
+    }
+    this.group.add(eaglesGrp);
   }
 
   async _buildBouldersAndProps() {
@@ -2205,10 +2265,31 @@ export class HighlandsWorld {
     if (this.waterfallTex) {
       this.waterfallTex.offset.y -= dt * 1.15;
     }
+    if (this.waterfallFoamRing) {
+      const fPulse = 0.94 + 0.08 * Math.sin(t * 3.1);
+      this.waterfallFoamRing.scale.set(fPulse, fPulse, 1);
+      this.waterfallFoamRing.material.opacity = 0.62 + 0.16 * Math.sin(t * 2.4);
+    }
     if (this.waterfallMistSprites) {
       for (const sp of this.waterfallMistSprites) {
         sp.position.y = sp.userData.baseY + Math.sin(t * 1.3 + sp.userData.phase) * 0.45;
         sp.material.opacity = 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(t * 1.7 + sp.userData.phase));
+      }
+    }
+    if (this.soaringEagles && !isWorkshop) {
+      for (const bird of this.soaringEagles) {
+        const d = bird.userData;
+        const ang = t * d.spd + d.ph;
+        bird.position.set(
+          d.cx + Math.cos(ang) * d.rad,
+          d.alt + Math.sin(ang * 2.0 + d.ph) * 2.2,
+          d.cz + Math.sin(ang) * d.rad
+        );
+        bird.rotation.y = -ang;
+        bird.rotation.z = 0.22; // Natural thermal banking angle
+        const flap = Math.sin(t * 5.2 + d.ph * 2.0) * 0.32;
+        d.wingL.rotation.z = flap;
+        d.wingR.rotation.z = -flap;
       }
     }
     // Animate Summit Radar Dish, Aviation Beacons, Campfire Flames + Embers, Valley Clouds & Supply Crates!
